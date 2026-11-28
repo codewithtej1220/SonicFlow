@@ -1,0 +1,20 @@
+# Pinned to the versions the app was built and tested with.
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+SQLAlchemy==2.0.35
+pydantic==2.9.2
+pydantic-settings==2.5.2
+email-validator==2.2.0
+python-multipart==0.0.9
+python-jose[cryptography]==3.3.0
+passlib==1.7.4
+bcrypt==4.0.1
+faster-whisper==1.1.1
+requests==2.32.3  # faster-whisper imports it but newer huggingface_hub no longer pulls it in
+numpy==2.2.6
+reportlab==4.2.5
+httpx==0.28.1
+# Imported at startup; only called when OPENAI_API_KEY is set.
+openai==1.59.2
+# Lets DATABASE_URL point at Postgres (for example Supabase) on a live host.
+psycopg[binary]==3.2.3
