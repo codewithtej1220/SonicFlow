@@ -24,7 +24,7 @@ def _get_nlp():
         import spacy
         _nlp = spacy.load("en_core_web_sm")
         log.debug("spaCy en_core_web_sm loaded.")
-    except OSError:
+    except (ImportError, OSError):  # spaCy is optional; the Docker image ships without it
         log.warning(
             "spaCy model 'en_core_web_sm' not found. "
             "Run: python -m spacy download en_core_web_sm\n"
