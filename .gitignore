@@ -1,0 +1,27 @@
+# Local notes and submission PDFs stay out of the repo
+/*.pdf
+/node_modules/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets and local config (examples are committed)
+.env
+.env.*
+!.env.example
+!.env.local.example
+
+# Local data: database and session recordings never leave the machine
+*.db
+dialogai-backend/videos/
+dialogai-backend/data/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
