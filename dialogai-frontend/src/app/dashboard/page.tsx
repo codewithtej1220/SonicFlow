@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
@@ -10,7 +10,16 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import type { CommunicationSession, ScenarioType } from "@/lib/types";
 
+// useSearchParams needs a Suspense boundary, or the production build fails to prerender this page.
 export default function DashboardPage() {
+  return (
+    <Suspense>
+      <Dashboard />
+    </Suspense>
+  );
+}
+
+function Dashboard() {
   const { user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
