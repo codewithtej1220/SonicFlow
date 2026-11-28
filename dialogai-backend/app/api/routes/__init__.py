@@ -1,8 +1,10 @@
 from fastapi import APIRouter
 
-from app.api.routes import admin, analytics, auth, cv, feedback, reports, sessions
+from app.api.routes import admin, analytics, auth, coach, cv, feedback, reports, sessions
 
 api_router = APIRouter()
+api_router.include_router(coach.setup_router)
+api_router.include_router(coach.coach_router)
 api_router.include_router(auth.router)
 api_router.include_router(sessions.router)
 api_router.include_router(analytics.router)
