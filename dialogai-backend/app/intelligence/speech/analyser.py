@@ -22,6 +22,7 @@ from app.intelligence.types import (
     FillerOccurrence,
     PaceWindow,
     PauseEvent,
+    UnclearWord,
     SpeechAnalysis,
     TranscriptSegment,
 )
@@ -42,6 +43,9 @@ WPM_FAST_THRESHOLD = 170
 PAUSE_THRESHOLD_SECONDS = 1.5
 # Between individual words, a shorter gap is already a noticeable pause.
 WORD_PAUSE_THRESHOLD_SECONDS = 1.0
+
+# Whisper word probability below this: shown greyed out as "unclear", not scored.
+UNCLEAR_WORD_PROBABILITY = 0.6
 
 PACE_WINDOW_SECONDS = 15.0
 BURST_WINDOW_SECONDS = 10.0
@@ -83,7 +87,13 @@ def analyse_speech(
     word_times = _build_word_timestamp_map(words, segments)
     pauses = _detect_word_pauses(segments) if _has_word_timings(segments) else _detect_pauses(segments)
 
-    disfluencies = detect_disfluencies(full_text, word_times)
+    unclear = _find_unclear_words(segments, word_times)
+    unclear_pos = {u.position for u in unclear}
+    # A misheard word must not count against the speaker. "um"/"uh" often score low but are still real.
+    disfluencies = [
+        o for o in detect_disfluencies(full_text, word_times)
+        if o.kind == "vocal" or not unclear_pos & set(range(o.position, o.position + len(o.word.split())))
+    ]
     fillers = [o for o in disfluencies if o.kind in FILLER_KINDS]
     hedges = [o for o in disfluencies if o.kind == "hedge"]
     repetitions = [o for o in disfluencies if o.kind == "repetition"]
@@ -109,7 +119,24 @@ def analyse_speech(
         articulation_rate=round(articulation, 1),
         pace_variability=round(variability, 1),
         ideal_wpm_range=(lo, hi),
+        unclear_words=unclear,
     )
+
+
+def _find_unclear_words(segments: list[TranscriptSegment], word_times: dict[int, float]) -> list[UnclearWord]:
+    """Words Whisper heard with low probability. Only where its word list lines up with the text."""
+    out: list[UnclearWord] = []
+    idx = 0
+    for seg in segments:
+        seg_words = seg.text.strip().split()
+        if seg.words and len(seg.words) == len(seg_words):
+            for k, w in enumerate(seg.words):
+                if w.probability is not None and w.probability < UNCLEAR_WORD_PROBABILITY:
+                    out.append(UnclearWord(word=seg_words[k], position=idx + k,
+                                           timestamp=word_times.get(idx + k, w.start),
+                                           probability=round(w.probability, 2)))
+        idx += len(seg_words)
+    return out
 
 
 def _classify_pace(wpm: float, lo: float = WPM_SLOW_THRESHOLD, hi: float = WPM_FAST_THRESHOLD) -> str:

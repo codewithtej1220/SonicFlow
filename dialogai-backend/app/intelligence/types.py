@@ -44,6 +44,24 @@ class FillerOccurrence:
 
 
 @dataclass
+class UnclearWord:
+    """A word Whisper wasn't sure it heard right (low word probability)."""
+    word: str
+    position: int   # word index in the full transcript
+    timestamp: float
+    probability: float
+
+
+@dataclass
+class Bridge:
+    """A sentence spoken in Hindi or Hinglish, with an English version to practise."""
+    original: str
+    kind: str                     # "mixed" (Hinglish) | "hindi"
+    hints: dict[str, str] = field(default_factory=dict)   # Hindi word -> English hint
+    english: str | None = None    # set only when the optional LLM is on
+
+
+@dataclass
 class PauseEvent:
     start: float
     end: float
@@ -94,6 +112,8 @@ class SpeechAnalysis:
     articulation_rate: float = 0.0      # wpm excluding pauses
     pace_variability: float = 0.0       # std-dev of windowed wpm
     ideal_wpm_range: tuple[float, float] = (110.0, 170.0)
+    unclear_words: list[UnclearWord] = field(default_factory=list)
+    bridges: list[Bridge] = field(default_factory=list)
     prosody: ProsodyAnalysis | None = None
 
     @property

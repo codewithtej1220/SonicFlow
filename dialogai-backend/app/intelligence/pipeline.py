@@ -32,9 +32,11 @@ from app.intelligence.speech.analyser import (
     find_filler_bursts,
     generate_speech_feedback,
 )
+from app.intelligence.speech.bridges import find_bridges, translate_bridges
 from app.intelligence.speech.fillers import detect_disfluencies
 from app.intelligence.types import (
     BodyLanguageAnalysis,
+    FillerOccurrence,
     NLPAnalysis,
     SessionScores,
     SpeechAnalysis,
@@ -129,6 +131,8 @@ async def _analyse_async(
                   "No speech was detected in the recording. Check that the right microphone "
                   "is selected and unmuted, then try again.")
             return
+
+        speech.bridges = await translate_bridges(find_bridges(speech.full_text))
 
         # --- 2. Prosody ---
         if audio_path is not None and settings.ENABLE_PROSODY:
@@ -290,7 +294,13 @@ def build_insights(
     from collections import Counter
 
     # Per-segment highlights: word indices (within the segment) that are disfluent.
-    all_hits = detect_disfluencies(speech.full_text)
+    unclear_pos = {u.position for u in speech.unclear_words}
+    # Unclear marks go first so a real filler on the same word (a quiet "um") wins in the viewer.
+    all_hits = [FillerOccurrence(word=u.word, position=u.position, timestamp=u.timestamp, kind="unclear")
+                for u in speech.unclear_words] + [
+        h for h in detect_disfluencies(speech.full_text)
+        if h.kind == "vocal" or not unclear_pos & set(range(h.position, h.position + len(h.word.split())))
+    ]
     seg_ranges: list[tuple[int, int]] = []
     idx = 0
     for seg in segments:
@@ -363,6 +373,8 @@ def build_insights(
                 {"t": t, "count": c, "words": w} for t, c, w in find_filler_bursts(speech.filler_occurrences)
             ],
             "filler_tolerance_per_min": profile.filler_tolerance_per_min,
+            "unclear_words": [asdict(u) for u in speech.unclear_words],
+            "bridges": [asdict(b) for b in speech.bridges],
         },
         "voice": asdict(speech.prosody) if speech.prosody else None,
         "body": body_dict,

@@ -9,6 +9,7 @@ const MARK_CLASS: Record<string, string> = {
   vague: "rounded bg-flag/15 px-0.5 text-flag",
   hedge: "rounded bg-signal/15 px-0.5 text-signal",
   repetition: "text-slate underline decoration-dotted",
+  unclear: "text-slate-dim italic",
 };
 
 /** Full transcript with disfluencies highlighted; timestamps seek the video. */
@@ -22,6 +23,7 @@ export function TranscriptViewer({ segments, onSeek }: { segments: InsightTransc
         <span><span className="rounded bg-flag/15 px-1 text-flag">filler</span></span>
         <span><span className="rounded bg-signal/15 px-1 text-signal">hedge</span></span>
         <span><span className="underline decoration-dotted">repeat</span></span>
+        <span><span className="italic text-slate-dim">unclear (not scored)</span></span>
       </div>
       <div className="max-h-96 overflow-y-auto pr-2">
         {segments.map((seg, i) => {

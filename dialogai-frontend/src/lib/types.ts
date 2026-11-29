@@ -95,7 +95,7 @@ export interface SessionAnalytics {
 export interface TranscriptMark {
   index: number;
   length: number;
-  kind: "vocal" | "verbal" | "vague" | "hedge" | "repetition";
+  kind: "vocal" | "verbal" | "vague" | "hedge" | "repetition" | "unclear";
   word: string;
 }
 
