@@ -2,13 +2,11 @@
 Coaching endpoints added for the Round 2 prototype.
 
   POST /setup/parse                    voice setup sentence -> practice settings (real)
-  POST /coach/said-vs-meant/{id}       Whisper raw vs Wispr Flow clean (real)
-  GET  /coach/feedback/{id}            bridges and unclear words (real, once analysed);
-                                       one fix, structure, badges (stub for now)
-  GET  /coach/progress                 per-attempt numbers for a topic (stub for now)
+  POST /coach/said-vs-meant/{id}       Whisper raw vs Wispr Flow clean; saves the gap and topic
+  GET  /coach/feedback/{id}?lang=en    one fix, try sentence, structure, bridges, unclear words, badges
+  GET  /coach/progress?topic=          per-attempt fillers/min, pace and gap
 
-Stubs return realistic sample data marked "stub": true so the frontend can be
-built against the final shape before the logic lands.
+Feedback and progress read the analysed session's insight JSON, so they need no key.
 """
 import uuid
 from dataclasses import asdict
@@ -21,9 +19,11 @@ from app.api.routes.sessions import _get_owned_session
 from app.config import settings
 from app.core.deps import get_current_user
 from app.database import get_db
+from app.intelligence.nlp.coach_card import badges, one_fix, structure
 from app.intelligence.nlp.setup_parser import parse_setup
 from app.intelligence.speech.said_vs_meant import compare
 from app.models.insight import SessionInsight
+from app.models.session import CommunicationSession
 from app.models.transcript import Transcript
 from app.models.user import User
 
@@ -40,6 +40,8 @@ class SaidVsMeantIn(BaseModel):
     # Optional: compare against this instead of the session's stored transcript
     # (used by the fallback where key sentences are re-dictated after the run).
     raw_text: str | None = Field(default=None, max_length=20000)
+    # The practice topic (from /setup/parse), so progress can be grouped by it.
+    topic: str | None = Field(default=None, max_length=200)
 
 
 def _key_status() -> dict:
@@ -64,40 +66,85 @@ def said_vs_meant(
     if raw is None:
         rows = db.query(Transcript).filter(Transcript.session_id == session.id).order_by(Transcript.sequence).all()
         raw = " ".join(r.text for r in rows)
-    return asdict(compare(raw, payload.clean_text))
+    result = asdict(compare(raw, payload.clean_text))
+    insight = _insight(session.id, db)
+    if insight is not None:   # not analysed yet: nothing to attach the gap to
+        coach = {**(insight.data or {}).get("coach", {}), "gap_percent": result["gap_percent"]}
+        if payload.topic:
+            coach["topic"] = payload.topic.strip()
+        insight.data = {**(insight.data or {}), "coach": coach}   # reassign so SQLAlchemy saves the JSON
+        db.commit()
+    result["saved"] = insight is not None
+    return result
+
+
+def _insight(session_id: uuid.UUID, db: Session) -> SessionInsight | None:
+    return db.query(SessionInsight).filter(SessionInsight.session_id == session_id).first()
+
+
+def _analysed_sessions(user: User, db: Session) -> list[tuple[CommunicationSession, dict]]:
+    """The user's analysed sessions, oldest first, with their insight data."""
+    rows = (
+        db.query(CommunicationSession, SessionInsight)
+        .join(SessionInsight, SessionInsight.session_id == CommunicationSession.id)
+        .filter(CommunicationSession.user_id == user.id, CommunicationSession.deleted_at.is_(None))
+        .order_by(CommunicationSession.created_at)
+        .all()
+    )
+    return [(s, i.data or {}) for s, i in rows]
 
 
 @coach_router.get("/feedback/{session_id}")
 def feedback(
     session_id: uuid.UUID,
+    lang: str = "en",
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
     session = _get_owned_session(session_id, current_user, db)
-    insight = db.query(SessionInsight).filter(SessionInsight.session_id == session.id).first()
-    speech = (insight.data or {}).get("speech", {}) if insight else {}
+    insight = _insight(session.id, db)
+    if insight is None:
+        return {"analysed": False, "keys": _key_status(), "issue": None, "fix_text": None,
+                "try_sentence": None, "language": lang, "structure": None, "bridges": [],
+                "unclear_spans": [], "badges": []}
+    data = insight.data or {}
+    # Comeback compares with the user's previous attempt at the same scenario.
+    same = [(s, d) for s, d in _analysed_sessions(session.user, db) if s.scenario_id == session.scenario_id]
+    k = [s.id for s, _ in same].index(session.id)
+    previous = same[k - 1][1] if k > 0 else None
+    speech = data.get("speech", {})
     return {
-        "stub": True,   # fix_text, try_sentence, structure and badges are still sample data
-        "analysed": insight is not None,
+        "analysed": True,
         "keys": _key_status(),
-        "fix_text": "Great start! Cut down on 'basically' and say your three points at the start.",
-        "try_sentence": "Today I'll cover three points: cost, efficiency and storage.",
-        "language": "en",
-        "structure": {"points_up_front": False, "summary": True},
+        **one_fix(data, lang),
+        "structure": structure(data),
         "bridges": speech.get("bridges", []),
         "unclear_spans": speech.get("unclear_words", []),
-        "badges": ["filler_fighter"],
+        "badges": badges(data, previous),
     }
 
 
 @coach_router.get("/progress")
-def progress(topic: str, current_user: User = Depends(get_current_user)) -> dict:
+def progress(
+    topic: str | None = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    sessions = _analysed_sessions(current_user, db)
+    if topic:
+        want = topic.strip().lower()
+        sessions = [(s, d) for s, d in sessions if (d.get("coach") or {}).get("topic", "").lower() == want]
     return {
-        "stub": True,
         "topic": topic,
         "attempts": [
-            {"n": 1, "fillers_per_min": 9.0, "wpm": 172, "gap_percent": 31.0},
-            {"n": 2, "fillers_per_min": 5.2, "wpm": 150, "gap_percent": 22.0},
-            {"n": 3, "fillers_per_min": 2.8, "wpm": 141, "gap_percent": 14.0},
+            {
+                "n": n,
+                "session_id": str(s.id),
+                "date": s.created_at.isoformat() if s.created_at else None,
+                "fillers_per_min": (d.get("speech") or {}).get("fillers_per_minute"),
+                "wpm": (d.get("speech") or {}).get("words_per_minute"),
+                "gap_percent": (d.get("coach") or {}).get("gap_percent"),
+            }
+            for n, (s, d) in enumerate(sessions, start=1)
         ],
     }

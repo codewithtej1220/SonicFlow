@@ -224,6 +224,8 @@ def _persist(
     profile: ScenarioProfile,
     db: Session,
 ) -> None:
+    old = db.query(SessionInsight).filter(SessionInsight.session_id == session_id).first()
+    coach = (old.data or {}).get("coach") if old else None   # said-vs-meant gap and topic survive re-analysis
     _clear_previous(session_id, db)
 
     # Transcript rows (one per Whisper segment)
@@ -275,7 +277,8 @@ def _persist(
 
     db.add(SessionInsight(
         session_id=session_id,
-        data=build_insights(segments, speech, nlp, scores, body, samples, profile),
+        data={**build_insights(segments, speech, nlp, scores, body, samples, profile),
+              **({"coach": coach} if coach else {})},
     ))
 
     db.commit()
