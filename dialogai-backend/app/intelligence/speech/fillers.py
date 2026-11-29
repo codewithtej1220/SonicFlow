@@ -14,6 +14,9 @@ Every hit is tagged with a kind:
   hedge      I guess, maybe, kind of          — softeners (not counted as fillers)
   repetition "I I", "the the"                 — stutter repeats
 
+Indian English and Hinglish fillers are verbal: "matlab", "what to say",
+"kya bolun" and a trailing "na" / "no?" tag.
+
 Pure functions, no I/O, fully unit-testable.
 """
 import re
@@ -82,6 +85,17 @@ _HEDGE_PHRASES: list[tuple[str, ...]] = [
     ("maybe",), ("perhaps",), ("probably",), ("possibly",), ("somewhat",),
 ]
 
+# Indian English / Hinglish filler phrases: fillers wherever they appear.
+_INDIAN_PHRASES: list[tuple[str, ...]] = [
+    ("what", "to", "say"), ("how", "to", "say"), ("what", "do", "you", "call", "it"),
+    ("kya", "bolun"), ("kya", "kahun"), ("kya", "bolte", "hain"), ("kya", "kehte", "hain"),
+]
+_MATLAB = {"matlab", "मतलब"}
+# "iska matlab hai" / "matlab kya hai" use matlab as the real word "meaning".
+_MATLAB_REAL_PREV = {"iska", "uska", "is", "ka", "kya", "mera", "tumhara", "aapka", "ye", "yeh"}
+_MATLAB_REAL_NEXT = {"hai", "kya", "tha", "hota", "nahi"}
+_TAG_NA = {"na", "naa", "ना"}
+
 _DISCOURSE_PHRASES: list[tuple[str, ...]] = [
     ("okay", "so"), ("ok", "so"), ("alright", "so"), ("all", "right", "so"),
     ("so", "yeah"), ("yeah", "so"), ("you", "see"),
@@ -100,13 +114,13 @@ class _Tok:
 def _tokenise(text: str) -> list[_Tok]:
     toks: list[_Tok] = []
     for raw in text.split():
-        core = raw.lower().strip(".,!?;:\"()[]{}…—–-")
+        core = raw.lower().strip(".,!?;:\"()[]{}…—–-।")
         core = core.replace("’", "'")
         toks.append(_Tok(
             raw=raw,
             core=core,
             comma_after=raw.rstrip("\"')]").endswith((",", ";", "—", "–", "…", ":")),
-            sentence_end=raw.rstrip("\"')]").endswith((".", "!", "?")),
+            sentence_end=raw.rstrip("\"')]").endswith((".", "!", "?", "।")),
             question=raw.rstrip("\"')]").endswith("?"),
         ))
     return toks
@@ -196,6 +210,30 @@ def detect_disfluencies(text: str, word_times: dict[int, float] | None = None) -
                 hit = True
                 break
         if hit:
+            continue
+
+        # --- Indian English / Hinglish ---
+        for phrase in _INDIAN_PHRASES:
+            if _match(toks, i, phrase):
+                add(i, len(phrase), "verbal")
+                i += len(phrase)
+                hit = True
+                break
+        if hit:
+            continue
+
+        if core in _MATLAB:
+            prev = toks[i - 1].core if i > 0 else ""
+            nxt = toks[i + 1].core if i + 1 < len(toks) else ""
+            if prev not in _MATLAB_REAL_PREV and nxt not in _MATLAB_REAL_NEXT:
+                add(i, 1, "verbal")
+                i += 1
+                continue
+
+        # Tag "na" / "no?" closing a clause: "it's useful, na?", "correct, no?"
+        if i > 0 and _clause_end(toks, i) and (core in _TAG_NA or (core == "no" and t.question and toks[i - 1].comma_after)):
+            add(i, 1, "verbal")
+            i += 1
             continue
 
         # --- you know ---

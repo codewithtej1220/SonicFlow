@@ -62,6 +62,15 @@ const HEDGES: string[][] = [
   ["i'm", "not", "sure"], ["i", "am", "not", "sure"], ["i", "don't", "know"], ["i", "feel", "like"],
   ["i", "guess"], ["i", "suppose"], ["i", "think"], ["maybe"], ["perhaps"], ["probably"], ["possibly"],
 ];
+// Indian English / Hinglish (mirrors _INDIAN_PHRASES, _MATLAB*, _TAG_NA in fillers.py).
+const INDIAN: string[][] = [
+  ["what", "to", "say"], ["how", "to", "say"], ["what", "do", "you", "call", "it"],
+  ["kya", "bolun"], ["kya", "kahun"], ["kya", "bolte", "hain"], ["kya", "kehte", "hain"],
+];
+const MATLAB = new Set(["matlab", "मतलब"]);
+const MATLAB_REAL_PREV = new Set(["iska", "uska", "is", "ka", "kya", "mera", "tumhara", "aapka", "ye", "yeh"]);
+const MATLAB_REAL_NEXT = new Set(["hai", "kya", "tha", "hota", "nahi"]);
+const TAG_NA = new Set(["na", "naa", "ना"]);
 const DISCOURSE: string[][] = [["okay", "so"], ["ok", "so"], ["alright", "so"], ["so", "yeah"], ["yeah", "so"]];
 
 interface Tok { core: string; comma: boolean; end: boolean; question: boolean }
@@ -70,9 +79,9 @@ function tokenise(text: string): Tok[] {
   return text.split(/\s+/).filter(Boolean).map((raw) => {
     const trimmed = raw.replace(/["')\]]+$/, "");
     return {
-      core: raw.toLowerCase().replace(/’/g, "'").replace(/^[.,!?;:"()[\]{}…—–-]+|[.,!?;:"()[\]{}…—–-]+$/g, ""),
+      core: raw.toLowerCase().replace(/’/g, "'").replace(/^[.,!?;:"()[\]{}…—–।-]+|[.,!?;:"()[\]{}…—–।-]+$/g, ""),
       comma: /[,;:—–…]$/.test(trimmed),
-      end: /[.!?]$/.test(trimmed),
+      end: /[.!?।]$/.test(trimmed),
       question: /\?$/.test(trimmed),
     };
   });
@@ -120,6 +129,16 @@ export function detectDisfluencies(text: string): Disfluency[] {
       if (match(i, phrase) && (clauseStart(i) || clauseEnd(i + phrase.length - 1))) {
         add(i, phrase.length, "verbal"); i += phrase.length; continue outer;
       }
+    }
+
+    for (const phrase of INDIAN) {
+      if (match(i, phrase)) { add(i, phrase.length, "verbal"); i += phrase.length; continue outer; }
+    }
+    if (MATLAB.has(core) && !MATLAB_REAL_PREV.has(at(i - 1)) && !MATLAB_REAL_NEXT.has(at(i + 1))) {
+      add(i, 1, "verbal"); i++; continue;
+    }
+    if (i > 0 && clauseEnd(i) && (TAG_NA.has(core) || (core === "no" && t.question && toks[i - 1].comma))) {
+      add(i, 1, "verbal"); i++; continue;
     }
 
     if (match(i, ["you", "know"])) {
