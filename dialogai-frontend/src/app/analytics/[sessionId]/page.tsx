@@ -24,7 +24,7 @@ import { TranscriptViewer } from "@/components/analytics/transcript-viewer";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { analyticsApi } from "@/lib/api";
-import { getScenario } from "@/lib/scenarios";
+import { earnedScenarioXp, getScenario } from "@/lib/scenarios";
 import type { SessionAnalytics, SessionDetails } from "@/lib/types";
 
 const POLL_INTERVAL_MS = 3000;
@@ -145,7 +145,8 @@ export default function SessionAnalyticsPage() {
             <div className="flex flex-col gap-6">
               <ResultCoach sessionId={sessionId} userId={userId} context={context}
                 raw={ins?.transcript.map((segment) => segment.text).join(" ") ?? ""}
-                fillers={ins?.speech.fillers_per_minute} pace={data.score.words_per_minute} />
+                fillers={ins?.speech.fillers_per_minute} pace={data.score.words_per_minute}
+                xp={earnedScenarioXp(data.scenario_type, data.analysis_status)} />
               <details className="sf-panel p-4 sm:p-6">
               <summary className="cursor-pointer font-display text-3xl">See session details</summary>
               <div className="mt-5 flex flex-col gap-6">

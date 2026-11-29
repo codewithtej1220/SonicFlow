@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, RotateCcw, Volume2 } from "lucide-react";
+import { Check, RotateCcw, Volume2, Zap } from "lucide-react";
 import { Quill, QuillStage } from "@/components/sonicflow/identity";
 import { badgeDetails } from "@/components/sonicflow/rewards";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { coachApi, type CoachFeedback, type TranscriptComparison } from "@/lib/a
 import { readJournal, startPractice, type PracticeContext } from "@/lib/practice";
 import type { ScenarioType } from "@/lib/types";
 
-export function PracticeAgain({ userId, scenario, context }: { userId: string; scenario: ScenarioType; context?: PracticeContext }) {
+export function PracticeAgain({ userId, scenario, context, label = "Practise again" }: { userId: string; scenario: ScenarioType; context?: PracticeContext; label?: string }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -29,19 +29,20 @@ export function PracticeAgain({ userId, scenario, context }: { userId: string; s
 
   return (
     <div>
-      <Button type="button" onClick={retry} disabled={pending}><RotateCcw size={16} /> {pending ? "Opening…" : "Practise again"}</Button>
+      <Button type="button" onClick={retry} disabled={pending}><RotateCcw size={16} aria-hidden /> {pending ? "Opening…" : label}</Button>
       {error && <p className="mt-2 text-xs text-flag" role="alert">{error}</p>}
     </div>
   );
 }
 
-export function ResultCoach({ sessionId, userId, context, raw, fillers, pace }: {
+export function ResultCoach({ sessionId, userId, context, raw, fillers, pace, xp }: {
   sessionId: string;
   userId?: string;
   context?: PracticeContext;
   raw: string;
   fillers?: number;
   pace?: number;
+  xp: number;
 }) {
   const [language, setLanguage] = useState<"en" | "hi">("en");
   const [feedback, setFeedback] = useState<CoachFeedback>();
@@ -123,7 +124,10 @@ export function ResultCoach({ sessionId, userId, context, raw, fillers, pace }: 
       </QuillStage>
 
       <section className="sf-panel p-5 sm:p-6">
-        <h2 className="font-display text-3xl">This attempt</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-3xl">This attempt</h2>
+          {xp > 0 && <p className="inline-flex items-center gap-1.5 rounded-full border border-ink-line px-3 py-1 text-sm font-semibold text-signal"><Zap size={14} aria-hidden /> +{xp} XP earned</p>}
+        </div>
         <div className="mt-4 grid grid-cols-2 gap-3">
           <div className="rounded-2xl border border-ink-line bg-ink px-3 py-3"><span className="block text-xs text-slate">Fillers / min</span><p className="mt-1 font-display text-3xl">{previous != null && fillers != null ? `${previous.toFixed(1)} → ${fillers.toFixed(1)}` : fillers?.toFixed(1) ?? "—"}</p></div>
           <div className="rounded-2xl border border-ink-line bg-ink px-3 py-3"><span className="block text-xs text-slate">Speaking pace</span><p className="mt-1 font-display text-3xl">{pace != null ? `${Math.round(pace)} wpm` : "—"}</p></div>

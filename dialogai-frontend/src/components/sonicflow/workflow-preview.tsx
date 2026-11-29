@@ -3,11 +3,12 @@
 import { useId, useState } from "react";
 import { ArrowUpRight, Mic, Sparkles, Target } from "lucide-react";
 import { DotField } from "@/components/sonicflow/identity";
+import { scenarioXp } from "@/lib/scenarios";
 
 const steps = [
-  { icon: Target, label: "Set a goal", title: "Tell Quill what’s coming up.", text: "Say or type what you’re preparing for. Add a topic, a time limit and something you want to work on." },
-  { icon: Mic, label: "Practise", title: "Say it out loud.", text: "See your words as you speak and get cues on fillers, pace, and eye contact when camera feedback is available." },
-  { icon: Sparkles, label: "Review", title: "Try one small change.", text: "Listen to a tip, give the same talk another go, and compare what changed." },
+  { icon: Target, label: "Set a goal", title: "Say it in words you know.", text: "Say what you want to practise in any language Wispr Flow supports, or type a goal in your own words." },
+  { icon: Mic, label: "Try it in English", title: "Start with one sentence.", text: "Say the first sentence of your talk at your own pace. Use the transcript to spot where you might pause." },
+  { icon: Sparkles, label: "Learn and try again", title: "Use one tip from Quill.", text: "Take one small suggestion from Quill. Try the same talk again and compare what changed." },
 ];
 
 const audioPeaks = [14, 22, 18, 34, 26, 52, 32, 44, 59, 21, 29, 43, 58, 39, 53, 24, 17, 28, 16, 10];
@@ -40,8 +41,10 @@ export function WorkflowPreview() {
           <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate">{step.text}</p>
           {active === 0 && (
             <div className="sf-example-box mt-4 p-4">
-              <p className="font-medium leading-relaxed">“I have a five-minute seminar on solar energy on Friday.”</p>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs">
+              <p className="text-xs font-semibold text-slate">A learner’s goal in Hinglish</p>
+              <p lang="hi-Latn" className="mt-2 font-medium leading-relaxed">“Friday ko mera seminar hai, solar energy pe, five minutes.”</p>
+              <p className="mt-3 text-xs text-slate">Check the topic and time for your practice goal.</p>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs">
                 {["Solar energy", "5 minutes", "Friday"].map((value) => <span key={value} className="sf-example-tag">{value}</span>)}
               </div>
             </div>
@@ -52,7 +55,7 @@ export function WorkflowPreview() {
                 <span className="sf-heading text-xs">Live transcript</span>
                 <span className="sf-example-tag text-xs">136 words/min</span>
               </div>
-              <p className="mt-2 text-sm">“<mark className="sf-sample-filler">Um</mark>, solar panels turn sunlight into electricity.”</p>
+              <p className="mt-2 text-sm">“<mark className="sf-sample-filler">Um</mark>, today I’ll talk about solar energy.”</p>
               <div className="sf-sample-wave mt-2 flex h-9 items-center gap-1.5" aria-hidden="true">
                 {audioPeaks.map((height, index) => <span key={index} style={{ height: `${height + 16}%`, animationDelay: `${index * 22}ms` }} />)}
               </div>
@@ -68,7 +71,12 @@ export function WorkflowPreview() {
                 <path d="M2 9h92M2 22h92M2 35h92" stroke="currentColor" strokeOpacity=".22" strokeDasharray="2 4" />
                 <path className="sf-sample-plot" d="m4 7 29 14 27 1 30 14" pathLength="1" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              <p className="col-span-2 border-t border-ink-line pt-2.5 text-sm">Quill’s tip · Try a short pause before your next point.</p>
+              <div className="col-span-2 border-t border-ink-line pt-2.5">
+                <p className="text-xs font-semibold text-slate">Quill’s tip in Hinglish</p>
+                <p lang="hi-Latn" className="mt-1 text-sm font-medium">Har point ke baad thoda ruk jao.</p>
+                <p className="mt-1 text-sm text-slate">Pause briefly after each point.</p>
+                <p className="mt-2 text-xs font-semibold text-signal">+{scenarioXp("presentation_practice")} XP for this analysed run</p>
+              </div>
             </div>
           )}
         </div>

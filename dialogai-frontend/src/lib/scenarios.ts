@@ -12,6 +12,7 @@ export interface ScenarioConfig {
   name: string;
   tagline: string;
   description: string;
+  why: string;
   /** Who the user is talking to — shown on the prompt card. */
   counterpart: string;
   /** Rotating prompts; for interviews/meetings these are the "AI" turns. */
@@ -32,6 +33,7 @@ export const SCENARIOS: ScenarioConfig[] = [
     name: "Interview Simulation",
     tagline: "Answer like the strongest candidate in the room.",
     description: "Behavioural and situational questions from an AI interviewer. Scored on STAR structure, measurable results, and confident delivery.",
+    why: "Use this before an interview to turn past work into specific stories you can recall under pressure.",
     counterpart: "Interviewer",
     prompts: [
       "Tell me about yourself and what brings you to this role.",
@@ -58,6 +60,7 @@ export const SCENARIOS: ScenarioConfig[] = [
     name: "Presentation Practice",
     tagline: "Structure that an audience can follow.",
     description: "Deliver a short talk with an agenda, clear sections, evidence, and a strong close. Scored on signposting, pace, and stage presence.",
+    why: "Rehearse a class presentation or project demo so listeners can follow your argument and remember the main point.",
     counterpart: "Audience",
     prompts: [
       "Present a project or idea you know well in under 3 minutes.",
@@ -82,6 +85,7 @@ export const SCENARIOS: ScenarioConfig[] = [
     name: "Public Speaking",
     tagline: "Hook them, move them, leave them with something.",
     description: "Speak to a large audience: a strong opening hook, a story, and a memorable call to action. Scored on vocal variety, body language, and pacing.",
+    why: "Prepare for a toast, talk, or pitch by testing what grabs attention and what makes your ending stick.",
     counterpart: "Audience of 200",
     prompts: [
       "Give a 2-minute toast at a friend's celebration.",
@@ -106,6 +110,7 @@ export const SCENARIOS: ScenarioConfig[] = [
     name: "Meeting Simulation",
     tagline: "Concise updates, clear asks.",
     description: "Give a status update to your team lead: progress, blockers, next steps. Scored on structure, brevity, and clarity.",
+    why: "Practise before a stand-up or team meeting so people leave knowing what changed, what is blocked, and what you need from them.",
     counterpart: "Team lead",
     prompts: [
       "Give your weekly status update: done, in progress, blockers.",
@@ -130,6 +135,7 @@ export const SCENARIOS: ScenarioConfig[] = [
     name: "Group Discussion",
     tagline: "Hold your position — and bring others in.",
     description: "Respond to a debate topic with a clear position, reasons, and engagement with other viewpoints. Scored on reasoning and collaboration.",
+    why: "Prepare for seminars and panels by making your point, acknowledging a counterargument, and giving others room to speak.",
     counterpart: "Panel of 4",
     prompts: [
       "\"Remote work is better for productivity than office work.\" Share your view.",
@@ -154,6 +160,7 @@ export const SCENARIOS: ScenarioConfig[] = [
     name: "Casual Conversation",
     tagline: "Natural, warm, two-way.",
     description: "Low-pressure small talk. Share details, ask open questions, and react with warmth. Scored on flow, engagement, and expressiveness.",
+    why: "Get comfortable meeting new people, keeping small talk going, and asking questions that invite a fuller answer.",
     counterpart: "New acquaintance",
     prompts: [
       "Tell me about the best trip you've ever taken.",
@@ -179,4 +186,19 @@ const BY_TYPE = Object.fromEntries(SCENARIOS.map((s) => [s.type, s])) as Record<
 
 export function getScenario(type: string | null | undefined): ScenarioConfig {
   return BY_TYPE[(type ?? "") as ScenarioType] ?? BY_TYPE.casual_conversation;
+}
+
+export const XP_BY_DIFFICULTY: Record<ScenarioConfig["difficulty"], number> = {
+  Starter: 20,
+  Intermediate: 30,
+  Advanced: 40,
+};
+
+export function scenarioXp(type: ScenarioType | null): number {
+  const scenario = type ? BY_TYPE[type] : undefined;
+  return scenario ? XP_BY_DIFFICULTY[scenario.difficulty] : 0;
+}
+
+export function earnedScenarioXp(type: ScenarioType | null, analysisStatus: string | null): number {
+  return analysisStatus === "done" ? scenarioXp(type) : 0;
 }

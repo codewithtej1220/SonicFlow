@@ -126,7 +126,7 @@ function Goals() {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <label htmlFor="goal-description" className="sf-heading text-[1.5rem] sm:text-[1.8rem]">What are you practising?</label>
               <div className="flex flex-wrap items-center gap-2">
-                <select className="sf-chip bg-ink" aria-label="Voice input language" value={language} onChange={(event) => setLanguage(event.target.value)} disabled={dictation.listening}>
+                <select className="sf-chip bg-ink" aria-label="Browser microphone language" value={language} onChange={(event) => setLanguage(event.target.value)} disabled={dictation.listening}>
                   <option value="en-IN">English</option><option value="hi-IN">हिन्दी</option>
                 </select>
                 <Button type="button" variant={dictation.listening ? "destructive" : "outline"} onClick={dictation.toggle} aria-pressed={dictation.listening} disabled={pending}>
@@ -137,7 +137,7 @@ function Goals() {
             </div>
             <textarea className="sf-field min-h-28 resize-y" id="goal-description" value={draft.description} maxLength={500} disabled={pending} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder="I have a five-minute seminar on solar energy on Friday." />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs leading-relaxed text-slate">{dictation.listening ? "Listening through your browser…" : "Type, use your microphone, or dictate here with Wispr Flow."}</p>
+              <p className="text-xs leading-relaxed text-slate">{dictation.listening ? "Listening through your browser…" : "Type your goal or dictate it right here in any language Wispr Flow supports. You can fill in the goal details below."}</p>
               <Button type="button" variant="ghost" size="sm" disabled={!draft.description.trim() || pending || dictation.listening} onClick={suggest}>Suggest details <ArrowRight size={14} /></Button>
             </div>
             {dictation.error && <p className="mt-2 text-sm text-flag" role="status">{dictation.error}</p>}

@@ -27,11 +27,11 @@ export function QuillStage({ className = "", children }: { className?: string; c
       <svg viewBox="0 0 600 500" preserveAspectRatio="xMidYMid slice" className="sf-orbits" aria-hidden="true">
         <defs>
           <linearGradient id={`${id}-pearl`} gradientUnits="userSpaceOnUse" x1="25" y1="502" x2="592" y2="27" spreadMethod="reflect">
-            <stop offset="0" stopColor="#a88cf6" /><stop offset=".115" stopColor="#bfc5ff" />
-            <stop offset=".22" stopColor="#b4f0f2" /><stop offset=".32" stopColor="#f8caee" />
-            <stop offset=".4" stopColor="#d4b5fa" /><stop offset=".54" stopColor="#a0dff8" />
-            <stop offset=".66" stopColor="#fbd4ef" /><stop offset=".75" stopColor="#b4a0f4" />
-            <stop offset=".86" stopColor="#b5ebf5" /><stop offset="1" stopColor="#facce9" />
+            <stop offset="0" stopColor="var(--sf-ribbon-deep, #a88cf6)" /><stop offset=".115" stopColor="var(--sf-ribbon-blue, #bfc5ff)" />
+            <stop offset=".22" stopColor="var(--sf-ribbon-ice, #b4f0f2)" /><stop offset=".32" stopColor="var(--sf-ribbon-pearl, #f8caee)" />
+            <stop offset=".4" stopColor="var(--sf-ribbon-blue, #d4b5fa)" /><stop offset=".54" stopColor="var(--sf-ribbon-ice, #a0dff8)" />
+            <stop offset=".66" stopColor="var(--sf-ribbon-pearl, #fbd4ef)" /><stop offset=".75" stopColor="var(--sf-ribbon-deep, #b4a0f4)" />
+            <stop offset=".86" stopColor="var(--sf-ribbon-ice, #b5ebf5)" /><stop offset="1" stopColor="var(--sf-ribbon-pearl, #facce9)" />
           </linearGradient>
           <linearGradient id={`${id}-sheen`} gradientTransform="rotate(39 .5 .5)">
             <stop offset="0" stopColor="#fff1f9" stopOpacity="0" />

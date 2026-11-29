@@ -72,15 +72,15 @@ export function SessionsList({
       <div className="flex flex-col gap-2">
         {sessions.map((s) => (
           <Card key={s.id}>
-            <CardContent className="flex items-center justify-between py-4">
-              <div className="flex items-center gap-4">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+              <div className="flex min-w-0 items-center gap-2 sm:gap-4">
                 <Badge variant={STATUS_VARIANT[s.status]}>{s.status === "created" ? "not started" : s.status}</Badge>
                 <div>
-                  <p className="text-sm text-paper">{s.scenario_type ? getScenario(s.scenario_type).name : "Session"}</p>
+                  <p className="break-words text-sm text-paper">{s.scenario_type ? getScenario(s.scenario_type).name : "Session"}</p>
                   <p className="text-xs text-slate">{formatDate(s.created_at)}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <span className="font-data text-sm text-slate">{formatDuration(s.duration_seconds)}</span>
                 {s.status === "created" && s.scenario_type && (
                   <Button size="sm" variant="secondary" asChild>

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChartNoAxesColumnIncreasing } from "lucide-react";
+import { ArrowRight, Target, Zap } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ScenarioGrid } from "@/components/dashboard/scenario-grid";
@@ -13,7 +13,8 @@ import { Quill, QuillStage } from "@/components/sonicflow/identity";
 import { PracticeAgain } from "@/components/sonicflow/result-coach";
 import { DailyCard } from "@/components/sonicflow/daily-card";
 import { quillGrowth } from "@/lib/quill";
-import { dayKey, readJournal, type PracticeGoal } from "@/lib/practice";
+import { dayKey, readJournal } from "@/lib/practice";
+import { earnedScenarioXp, getScenario } from "@/lib/scenarios";
 import type { CommunicationSession, ScenarioType } from "@/lib/types";
 
 // useSearchParams needs a Suspense boundary, or the production build fails to prerender this page.
@@ -35,8 +36,7 @@ function Dashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [isStartingScenario, setIsStartingScenario] = useState(false);
   const [sessionError, setSessionError] = useState(false);
-  const [goal, setGoal] = useState<PracticeGoal>();
-  const [dailyDone, setDailyDone] = useState(false);
+  const [journal, setJournal] = useState<ReturnType<typeof readJournal>>();
 
   useEffect(() => {
     api.listSessions()
@@ -46,12 +46,8 @@ function Dashboard() {
   }, []);
 
   useEffect(() => {
-    if (!user?.id) return;
-    const journal = readJournal(user.id);
-    setGoal(journal.goals[0]);
-    const today = dayKey(new Date());
-    setDailyDone(sessions.some((entry) => entry.analysis_status === "done" && journal.sessions[entry.id]?.daily === today));
-  }, [sessions, user?.id]);
+    if (user?.id) setJournal(readJournal(user.id));
+  }, [user?.id]);
 
   // Auto-start scenario if provided in URL
   useEffect(() => {
@@ -78,7 +74,20 @@ function Dashboard() {
     });
   }
 
-  const completedCount = sessions.filter((s) => s.analysis_status === "done").length;
+  const completed = sessions.filter((session) => session.analysis_status === "done");
+  const completedCount = completed.length;
+  const today = dayKey(new Date());
+  const dailyDone = completed.some((entry) => journal?.sessions[entry.id]?.daily === today);
+  const xpByGoal = new Map<string, number>();
+  let totalXp = 0;
+  for (const session of completed) {
+    const xp = earnedScenarioXp(session.scenario_type, session.analysis_status);
+    totalXp += xp;
+    const goalId = journal?.sessions[session.id]?.goal?.id;
+    if (goalId) xpByGoal.set(goalId, (xpByGoal.get(goalId) ?? 0) + xp);
+  }
+  const goals = journal?.goals ?? [];
+  const showXp = !isLoading && !sessionError;
 
   // Show loading state while auto-starting scenario
   if (isStartingScenario) {
@@ -110,16 +119,37 @@ function Dashboard() {
         </QuillStage>
         <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
           <DailyCard userId={user?.id} completed={dailyDone} />
-          <section className="sf-panel flex flex-wrap items-center justify-between gap-4 p-5">
-            <div className="min-w-0">
-              <p className="sf-kicker">{goal ? "Latest goal" : "Practice history"}</p>
-              <h2 className="mt-1 break-words font-display text-2xl">{goal?.topic ?? `${completedCount} analysed ${completedCount === 1 ? "run" : "runs"}`}</h2>
+          <section className="sf-panel sf-sky-panel flex flex-wrap items-center justify-between gap-4 p-5" aria-labelledby="earned-xp">
+            <div>
+              <h2 id="earned-xp" className="flex items-center gap-2 text-sm text-signal"><Zap size={16} aria-hidden /> XP earned</h2>
+              <p className="mt-1 text-3xl font-bold tracking-tight">{showXp ? totalXp.toLocaleString() : "—"} <span className="text-base">XP</span></p>
+              <p className="mt-1 text-xs text-slate">{showXp ? `From ${completedCount} analysed ${completedCount === 1 ? "run" : "runs"}` : isLoading ? "Loading practice history…" : "Practice history unavailable"}</p>
             </div>
-            {goal && user ? <PracticeAgain userId={user.id} scenario={goal.scenario} context={{ goal }} /> : (
-              <Button asChild variant="outline" size="sm"><Link href="/analytics">Progress <ChartNoAxesColumnIncreasing size={15} /></Link></Button>
-            )}
+            <Button asChild variant="outline" size="sm"><Link href="/analytics">Progress <ArrowRight size={14} /></Link></Button>
           </section>
         </div>
+      </section>
+
+      <section className="sf-panel p-5 sm:p-6" aria-labelledby="dashboard-goals">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="dashboard-goals" className="flex items-center gap-2 text-2xl"><Target className="text-signal" size={22} aria-hidden /> Your goals</h2>
+          <Button asChild variant="outline" size="sm"><Link href="/goals">{goals.length ? "Manage goals" : "Set a goal"} <ArrowRight size={14} /></Link></Button>
+        </div>
+        {goals.length ? (
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {goals.map((goal) => (
+              <li key={goal.id} className="sf-plum-panel flex min-w-0 flex-col rounded-2xl border border-ink-line p-4">
+                <h3 className="break-words text-lg">{goal.topic}</h3>
+                <p className="mt-1 text-xs text-slate">{getScenario(goal.scenario).name}{goal.minutes ? ` · ${goal.minutes} min` : ""}</p>
+                {goal.focus && <p className="mt-2 break-words text-sm text-slate">{goal.focus}</p>}
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-4">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-signal"><Zap size={14} aria-hidden /> {showXp ? `${(xpByGoal.get(goal.id) ?? 0).toLocaleString()} XP earned` : "— XP"}</span>
+                  {user && <PracticeAgain userId={user.id} scenario={goal.scenario} context={{ goal }} label="Practise" />}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mt-2 text-sm text-slate">Save a goal to practise it from here and track the XP you earn for it.</p>}
       </section>
 
       <ScenarioGrid />
