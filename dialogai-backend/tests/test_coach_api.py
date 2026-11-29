@@ -41,7 +41,7 @@ def test_setup_parse_needs_no_login(monkeypatch):
     assert body["topic"] == "solar energy" and body["minutes"] == 5 and body["goal"] == "seminar"
 
 
-def test_said_vs_meant_and_stubs(monkeypatch):
+def test_said_vs_meant_before_analysis(monkeypatch):
     client = _client(monkeypatch)
     headers = _login(client)
     session = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()
@@ -53,31 +53,58 @@ def test_said_vs_meant_and_stubs(monkeypatch):
     )
     assert r.status_code == 200
     assert r.json()["gap_percent"] == round(100 * 2 / 6, 1)
+    assert r.json()["saved"] is False   # no insight yet to attach the gap to
 
     fb = client.get(f"/coach/feedback/{session['id']}", headers=headers).json()
-    assert fb["stub"] is True and fb["keys"]["llm"] is False
-    assert fb["analysed"] is False and fb["bridges"] == [] and fb["unclear_spans"] == []
-    assert client.get("/coach/progress", params={"topic": "solar energy"}, headers=headers).status_code == 200
+    assert fb["keys"]["llm"] is False
+    assert fb["analysed"] is False and fb["fix_text"] is None and fb["bridges"] == [] and fb["badges"] == []
+    assert client.get("/coach/progress", params={"topic": "solar energy"}, headers=headers).json()["attempts"] == []
 
 
-def test_feedback_returns_analysed_bridges_and_unclear_words(monkeypatch):
+def _add_insight(session_id: str, data: dict) -> None:
     import uuid
 
     from app.models.insight import SessionInsight
 
-    client = _client(monkeypatch)
-    headers = _login(client)
-    session = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()
-    bridge = {"original": "Ye cells bahut costly hain.", "kind": "mixed", "hints": {"bahut": "very"}, "english": None}
-    unclear = {"word": "photovoltaic", "position": 3, "timestamp": 1.2, "probability": 0.41}
     db = database_module.SessionLocal()
-    db.add(SessionInsight(session_id=uuid.UUID(session["id"]), data={"speech": {"bridges": [bridge], "unclear_words": [unclear]}}))
+    db.add(SessionInsight(session_id=uuid.UUID(session_id), data=data))
     db.commit()
     db.close()
 
-    fb = client.get(f"/coach/feedback/{session['id']}", headers=headers).json()
-    assert fb["analysed"] is True
+
+def _speech(fpm: float, wpm: float, **extra) -> dict:
+    return {"speech": {"total_words": 300, "fillers_per_minute": fpm, "words_per_minute": wpm,
+                       "filler_tolerance_per_min": 3.0, "filler_breakdown": {"basically": 9}, **extra},
+            "scenario": {"wpm_range": [120, 160]}, "rubric": [{"id": "agenda", "score": 90.0}]}
+
+
+def test_feedback_and_progress_after_analysis(monkeypatch):
+    client = _client(monkeypatch)
+    headers = _login(client)
+    first = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()
+    second = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()
+    bridge = {"original": "Ye cells bahut costly hain.", "kind": "mixed", "hints": {"bahut": "very"}, "english": None}
+    unclear = {"word": "photovoltaic", "position": 3, "timestamp": 1.2, "probability": 0.41}
+    _add_insight(first["id"], _speech(9.0, 172))
+    _add_insight(second["id"], _speech(2.5, 140, bridges=[bridge], unclear_words=[unclear]))
+
+    r = client.post(f"/coach/said-vs-meant/{second['id']}", headers=headers,
+                    json={"raw_text": "So basically cells absorb light", "clean_text": "Cells absorb light.", "topic": "Solar energy"})
+    assert r.json()["saved"] is True
+
+    fb = client.get(f"/coach/feedback/{first['id']}", headers=headers).json()
+    assert fb["issue"] == "fillers" and '"basically" 9 times' in fb["fix_text"]
+
+    fb = client.get(f"/coach/feedback/{second['id']}", params={"lang": "hi"}, headers=headers).json()
+    assert fb["analysed"] is True and fb["issue"] == "bridges" and fb["language"] == "hi"
     assert fb["bridges"] == [bridge] and fb["unclear_spans"] == [unclear]
+    assert fb["structure"] == {"points_up_front": True, "summary": None}
+    assert set(fb["badges"]) == {"filler_fighter", "steady_pace", "comeback"}
+
+    all_attempts = client.get("/coach/progress", headers=headers).json()["attempts"]
+    assert [(a["n"], a["fillers_per_min"], a["gap_percent"]) for a in all_attempts] == [(1, 9.0, None), (2, 2.5, 40.0)]
+    solar = client.get("/coach/progress", params={"topic": "solar energy"}, headers=headers).json()["attempts"]
+    assert [a["session_id"] for a in solar] == [second["id"]]
 
 
 def test_coach_routes_require_login(monkeypatch):
