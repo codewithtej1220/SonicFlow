@@ -12,7 +12,7 @@ docker compose up --build
 
 Then open http://localhost:3000.
 
-**No API keys needed.** The first build takes a few minutes because it downloads the Whisper speech model into the image. `OPENAI_API_KEY` is optional and only adds AI wording on top (see [Runs without keys](#runs-without-keys)).
+**No API keys needed.** The first build downloads every package and the Whisper speech model, so allow 15-40 minutes depending on your connection. Later starts take seconds. `OPENAI_API_KEY` is optional and only adds AI wording on top (see [Runs without keys](#runs-without-keys)).
 
 ## What It Does
 
