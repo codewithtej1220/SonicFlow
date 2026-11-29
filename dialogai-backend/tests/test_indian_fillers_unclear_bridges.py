@@ -33,10 +33,10 @@ def _segment() -> TranscriptSegment:
 
 def test_unclear_words_are_flagged_and_not_scored():
     speech = analyse_speech([_segment()])
-    assert [(u.word, u.probability) for u in speech.unclear_words] == [("basically,", 0.4), ("panels", 0.3), ("um,", 0.2)]
+    assert [(u.word, u.probability) for u in speech.unclear_words] == [("basically,", 0.4), ("panels", 0.3)]
     fillers = [f.word for f in speech.filler_occurrences]
     assert "basically" not in fillers   # misheard, so not held against the speaker
-    assert "um" in fillers              # quiet "um" is still a real filler
+    assert "um" in fillers              # quiet "um" is still a real filler, not "unclear"
 
 
 def test_bridges_found_only_for_real_slips():

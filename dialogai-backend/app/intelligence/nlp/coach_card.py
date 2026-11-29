@@ -13,7 +13,7 @@ COMEBACK_RATIO = 0.7   # fillers/min at or below 70% of the previous attempt
 
 _TEXT: dict[str, dict[str, str]] = {
     "fillers": {
-        "en": "Cut your fillers: you said \"{top}\" {n} times. Pause for a beat instead.",
+        "en": "Cut your fillers: you said \"{top}\" {times}. Pause for a beat instead.",
         "hi": "फ़िलर कम करें: आपने \"{top}\" {n} बार कहा। उसकी जगह एक पल रुकें।",
     },
     "fast": {
@@ -29,7 +29,7 @@ _TEXT: dict[str, dict[str, str]] = {
         "hi": "शुरुआत में ही अपने पॉइंट बताएं: \"आज मैं तीन बातें बताऊंगा\" से शुरू करें।",
     },
     "bridges": {
-        "en": "You switched to Hindi {n} times. Practise those lines in English.",
+        "en": "You switched to Hindi {times}. Practise those lines in English.",
         "hi": "आपने {n} बार हिंदी बोली। उन लाइनों को अंग्रेज़ी में दोहराएं।",
     },
     "eye_contact": {
@@ -41,6 +41,10 @@ _TEXT: dict[str, dict[str, str]] = {
         "hi": "बहुत बढ़िया। ऐसे ही करते रहें और अगली बार कठिन टॉपिक लें।",
     },
 }
+
+
+def _times(n: int) -> str:
+    return "once" if n == 1 else "twice" if n == 2 else f"{n} times"
 
 
 def _rubric_score(data: dict, rubric_id: str) -> float | None:
@@ -60,7 +64,7 @@ def _issues(data: dict) -> list[tuple[float, str, dict]]:
     breakdown = speech.get("filler_breakdown") or {}
     if fpm > tolerance and breakdown:
         top, n = max(breakdown.items(), key=lambda kv: kv[1])
-        out.append((fpm / tolerance - 1, "fillers", {"top": top, "n": n}))
+        out.append((fpm / tolerance - 1, "fillers", {"top": top, "n": n, "times": _times(n)}))
 
     wpm = speech.get("words_per_minute") or 0.0
     lo, hi = speech.get("ideal_wpm_range") or (data.get("scenario") or {}).get("wpm_range") or STEADY_PACE_WPM
@@ -76,7 +80,7 @@ def _issues(data: dict) -> list[tuple[float, str, dict]]:
 
     bridges = speech.get("bridges") or []
     if bridges:
-        out.append((0.3 + 0.1 * len(bridges), "bridges", {"n": len(bridges)}))
+        out.append((0.3 + 0.1 * len(bridges), "bridges", {"n": len(bridges), "times": _times(len(bridges))}))
 
     eye = (data.get("body") or {}).get("eye_contact_rate")
     if eye is not None and eye < EYE_CONTACT_FIX_BELOW:

@@ -16,7 +16,7 @@ What it measures:
 import statistics
 from collections import Counter
 
-from app.intelligence.speech.fillers import detect_disfluencies
+from app.intelligence.speech.fillers import _VOCAL_RE, detect_disfluencies
 from app.intelligence.types import (
     FILLER_KINDS,
     FillerOccurrence,
@@ -131,7 +131,8 @@ def _find_unclear_words(segments: list[TranscriptSegment], word_times: dict[int,
         seg_words = seg.text.strip().split()
         if seg.words and len(seg.words) == len(seg_words):
             for k, w in enumerate(seg.words):
-                if w.probability is not None and w.probability < UNCLEAR_WORD_PROBABILITY:
+                is_vocal = _VOCAL_RE.match(seg_words[k].lower().strip(".,!?;:"))   # a quiet "um" is still a filler
+                if w.probability is not None and w.probability < UNCLEAR_WORD_PROBABILITY and not is_vocal:
                     out.append(UnclearWord(word=seg_words[k], position=idx + k,
                                            timestamp=word_times.get(idx + k, w.start),
                                            probability=round(w.probability, 2)))
