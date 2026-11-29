@@ -6,16 +6,25 @@ discover all tables through a single metadata object.
 """
 from collections.abc import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app.config import settings
 
+_SQLITE = settings.DATABASE_URL.startswith("sqlite")
+
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,  # avoids stale-connection errors after DB idle/restart
+    connect_args={"timeout": 30} if _SQLITE else {},
     future=True,
 )
+
+if _SQLITE:
+    @event.listens_for(engine, "connect")
+    def _sqlite_wal(dbapi_conn, _record) -> None:
+        # WAL lets status polls read while a background analysis writes; without it they hit "database is locked".
+        dbapi_conn.execute("PRAGMA journal_mode=WAL")
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 
