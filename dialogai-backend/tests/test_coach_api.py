@@ -56,7 +56,28 @@ def test_said_vs_meant_and_stubs(monkeypatch):
 
     fb = client.get(f"/coach/feedback/{session['id']}", headers=headers).json()
     assert fb["stub"] is True and fb["keys"]["llm"] is False
+    assert fb["analysed"] is False and fb["bridges"] == [] and fb["unclear_spans"] == []
     assert client.get("/coach/progress", params={"topic": "solar energy"}, headers=headers).status_code == 200
+
+
+def test_feedback_returns_analysed_bridges_and_unclear_words(monkeypatch):
+    import uuid
+
+    from app.models.insight import SessionInsight
+
+    client = _client(monkeypatch)
+    headers = _login(client)
+    session = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()
+    bridge = {"original": "Ye cells bahut costly hain.", "kind": "mixed", "hints": {"bahut": "very"}, "english": None}
+    unclear = {"word": "photovoltaic", "position": 3, "timestamp": 1.2, "probability": 0.41}
+    db = database_module.SessionLocal()
+    db.add(SessionInsight(session_id=uuid.UUID(session["id"]), data={"speech": {"bridges": [bridge], "unclear_words": [unclear]}}))
+    db.commit()
+    db.close()
+
+    fb = client.get(f"/coach/feedback/{session['id']}", headers=headers).json()
+    assert fb["analysed"] is True
+    assert fb["bridges"] == [bridge] and fb["unclear_spans"] == [unclear]
 
 
 def test_coach_routes_require_login(monkeypatch):
