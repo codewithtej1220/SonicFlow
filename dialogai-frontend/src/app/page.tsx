@@ -1,125 +1,93 @@
 import Link from "next/link";
+import { ArrowDown, ArrowRight, AudioLines, BarChart3, PanelsTopLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Waveform } from "@/components/waveform";
-import type { ScenarioType } from "@/lib/types";
-
-const PIPELINE = [
-  { step: "01", label: "Capture", detail: "Mic, webcam, and typed input recorded together for one session." },
-  { step: "02", label: "Analyze", detail: "Speech, language, and visual signals scored as you talk." },
-  { step: "03", label: "Feedback", detail: "Short, specific notes surface live — not after the fact." },
-  { step: "04", label: "Score", detail: "Clarity, confidence, and engagement rolled into a session report." },
-];
-
-const SCENARIOS: { type: ScenarioType; name: string; detail: string }[] = [
-  { type: "interview_simulation", name: "Interview Simulation", detail: "Mock interviews with follow-up and challenge questions." },
-  { type: "presentation_practice", name: "Presentation Practice", detail: "Timed delivery feedback on a structured talk." },
-  { type: "public_speaking", name: "Public Speaking", detail: "Pacing and clarity feedback for a larger audience." },
-  { type: "meeting_simulation", name: "Meeting Simulation", detail: "Practice concise, structured updates." },
-  { type: "group_discussion", name: "Group Discussion", detail: "Turn-taking and relevance in a multi-voice setting." },
-  { type: "casual_conversation", name: "Casual Conversation", detail: "Low-pressure, open-ended conversation practice." },
-];
+import { DotField, Quill, QuillStage, Wordmark } from "@/components/sonicflow/identity";
+import { ThemeToggle } from "@/components/sonicflow/theme-toggle";
+import { ReactiveHero } from "@/components/sonicflow/reactive-hero";
+import { QuillStages } from "@/components/sonicflow/quill-stages";
+import { WorkflowPreview } from "@/components/sonicflow/workflow-preview";
 
 export default function LandingPage() {
   return (
-    <main className="min-h-screen bg-ink">
-      <nav className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <span className="font-display text-2xl italic text-paper">DialogAI</span>
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" asChild>
-            <Link href="/login">Log in</Link>
-          </Button>
-          <Button asChild>
-            <Link href="/register">Start practicing</Link>
-          </Button>
-        </div>
-      </nav>
+    <>
+      <header className="sf-nav sticky top-0 z-30">
+        <nav className="sf-shell flex min-h-[72px] items-center justify-between gap-4" aria-label="Main navigation">
+          <Wordmark />
+          <div className="hidden items-center gap-8 text-sm text-slate md:flex">
+            <a href="#how-it-works" className="sf-heading-italic hover:text-paper">How it works</a>
+            <a href="#your-progress" className="sf-heading-italic hover:text-paper">Your progress</a>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-4">
+            <ThemeToggle />
+            <Link href="/login" className="px-1 text-sm font-semibold hover:text-signal sm:px-2">Log in</Link>
+            <Button asChild className="hidden px-5 sm:inline-flex"><Link href="/register">Get started <ArrowRight size={16} /></Link></Button>
+          </div>
+        </nav>
+      </header>
 
-      {/* Hero */}
-      <section className="mx-auto max-w-6xl px-6 pt-16 pb-24">
-        <div className="grid items-center gap-12 lg:grid-cols-2">
-          <div>
-            <Badge variant="signal" className="mb-6">Real-time feedback</Badge>
-            <h1 className="font-display text-5xl leading-[1.05] text-paper sm:text-6xl">
-              Speak. <em className="italic text-signal">We&apos;ll catch</em> what you miss.
-            </h1>
-            <p className="mt-6 max-w-md text-lg text-slate">
-              DialogAI listens, watches, and reads as you practice — then tells you about
-              the filler words, the pace, and the eye contact you can&apos;t track yourself.
-            </p>
-            <div className="mt-8 flex items-center gap-4">
-              <Button size="lg" asChild>
-                <Link href="/register">Start practicing</Link>
-              </Button>
-              <Button size="lg" variant="outline" asChild>
-                <Link href="/login">I have an account</Link>
-              </Button>
+      <main className="sf-landing">
+        <ReactiveHero>
+          <div className="sf-shell relative grid items-center gap-10 py-12 md:py-18 lg:min-h-[610px] lg:grid-cols-[1fr_1.04fr] lg:gap-12 lg:py-14">
+            <DotField className="bottom-0 left-0 h-8 w-24 xl:bottom-4" />
+            <div>
+              <p className="sf-kicker sf-label-line">Your speaking practice space</p>
+              <h1 className="sf-hero-title mt-5">Find your voice.<br /><em className="sf-heading-italic sf-hero-ink">Find your flow.</em></h1>
+              <p className="mt-7 max-w-md text-base leading-relaxed text-slate sm:text-lg">Meet Quill, your speaking coach. Rehearse a seminar, an interview answer, or a video intro. Get live cues and one small thing to try on your next run.</p>
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Button asChild size="lg" className="px-6"><Link href="/register">Start practising <ArrowRight size={18} /></Link></Button>
+                <Button asChild size="lg" variant="outline" className="px-5"><a href="#how-it-works" className="sf-heading-italic">See how it works <ArrowDown size={17} /></a></Button>
+              </div>
+            </div>
+            <QuillStage className="sf-hero-stage flex min-h-[360px] flex-col items-center justify-center sm:min-h-[470px]">
+              <div className="absolute left-5 top-5 rounded-full border border-ink-line bg-ink/80 px-3 py-1.5 text-[11px] text-slate sm:left-7 sm:top-7">Meet Quill</div>
+              <Quill className="relative -mt-8 w-[76%] max-w-[410px] sm:-mt-3" />
+              <div className="sf-bubble absolute bottom-5 right-5 max-w-[66%] px-4 py-2.5 shadow-xl sm:bottom-7 sm:right-7 sm:px-5">
+                <p className="sf-handwritten text-2xl leading-none">Quill says</p>
+                <p className="mt-1 text-xs text-paper sm:text-sm">Tell me what you’re practising today.</p>
+              </div>
+            </QuillStage>
+          </div>
+        </ReactiveHero>
+
+        <section id="how-it-works">
+          <div className="sf-shell relative">
+            <DotField className="right-0 top-0 h-12 w-20 sm:w-28" />
+            <p className="sf-kicker sf-label-line">How it works</p>
+            <h2 className="sf-section-title sf-heading-italic mt-3">From first words to a better second try.</h2>
+            <WorkflowPreview />
+          </div>
+        </section>
+
+        <section id="your-progress">
+          <div className="sf-shell relative grid items-center gap-8 lg:grid-cols-[1fr_1fr] lg:gap-12">
+            <DotField className="bottom-0 left-0 h-8 w-20 sm:-bottom-6 sm:w-28" />
+            <div>
+              <p className="sf-kicker sf-label-line">Your progress</p>
+              <h2 className="sf-section-title sf-heading-italic mt-3">See the little things get easier.</h2>
+              <p className="mt-4 max-w-lg leading-relaxed text-slate">Compare attempts by talk. See how often you use fillers, how fast you speak, and which skills are coming along. Short daily prompts make it easy to come back.</p>
+              <div className="mt-6 flex flex-wrap items-center gap-2">
+                <Button asChild variant="outline"><Link href="/register">Make your first goal <ArrowRight size={16} /></Link></Button>
+                <Button asChild variant="ghost"><a href="#quill-stages">See Quill’s stages <ArrowDown size={16} /></a></Button>
+              </div>
+            </div>
+            <div className="sf-panel sf-sky-panel grid gap-3 p-5 sm:p-7">
+              {[{ icon: AudioLines, name: "Live coaching", text: "Transcript, pace and filler cues" }, { icon: BarChart3, name: "Attempt trends", text: "Track the same talk over time" }, { icon: PanelsTopLeft, name: "Quill’s growth", text: "Earn badges and see Quill evolve" }].map(({ icon: Icon, name, text }) => (
+                <div key={name} className="sf-feature-row flex items-center gap-4 rounded-2xl border border-ink-line p-4">
+                  <Icon className="shrink-0 text-signal" aria-hidden size={21} /><div><h3 className="sf-heading-italic">{name}</h3><p className="mt-1 text-sm text-slate">{text}</p></div>
+                </div>
+              ))}
             </div>
           </div>
+        </section>
 
-          <Card className="overflow-hidden">
-            <CardContent className="p-8">
-              <div className="flex items-center justify-between text-xs text-slate-dim font-data uppercase tracking-wide">
-                <span>Session — live</span>
-                <span className="flex items-center gap-1.5 text-flag">
-                  <span className="h-1.5 w-1.5 rounded-full bg-flag" />
-                  rec
-                </span>
-              </div>
-              <Waveform className="mt-6 h-20" />
-              <div className="mt-6 flex flex-wrap gap-2">
-                <Badge variant="flag">3 filler words</Badge>
-                <Badge variant="pulse">Eye contact: steady</Badge>
-                <Badge variant="signal">Pace: 142 wpm</Badge>
-              </div>
-              <p className="mt-6 border-t border-ink-line pt-4 text-sm text-paper">
-                &ldquo;Try explaining the second point a little further — it landed as vague.&rdquo;
-              </p>
-            </CardContent>
-          </Card>
+        <div className="sf-shell"><QuillStages /></div>
+      </main>
+
+      <footer>
+        <div className="sf-shell flex flex-wrap items-center justify-between gap-4 py-7">
+          <Wordmark /><p className="text-sm text-slate">A friendly place to practise speaking.</p>
         </div>
-      </section>
-
-      {/* Pipeline — a real sequence, so numbering is honest here */}
-      <section className="border-y border-ink-line bg-ink-raised/40">
-        <div className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="font-display text-3xl text-paper">From speaking to scoring, in one pass.</h2>
-          <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-            {PIPELINE.map((p) => (
-              <div key={p.step}>
-                <span className="font-data text-sm text-signal">{p.step}</span>
-                <h3 className="mt-2 font-display text-xl text-paper">{p.label}</h3>
-                <p className="mt-2 text-sm text-slate">{p.detail}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Scenarios */}
-      <section className="mx-auto max-w-6xl px-6 py-20">
-        <h2 className="font-display text-3xl text-paper">Pick a scenario, not a generic drill.</h2>
-        <p className="mt-3 max-w-xl text-slate">
-          Six practice modes, each tuned for what actually trips people up in that setting.
-        </p>
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {SCENARIOS.map((s) => (
-            <Link key={s.type} href={`/register?scenario=${s.type}`} className="block transition-transform hover:scale-[1.02]">
-              <Card className="h-full cursor-pointer transition-all hover:border-signal/50 hover:shadow-lg hover:shadow-signal/10">
-                <CardHeader>
-                  <CardTitle className="text-lg">{s.name}</CardTitle>
-                  <CardDescription>{s.detail}</CardDescription>
-                </CardHeader>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <footer className="border-t border-ink-line px-6 py-8 text-center text-sm text-slate-dim">
-        DialogAI — communication practice with real-time feedback.
       </footer>
-    </main>
+    </>
   );
 }

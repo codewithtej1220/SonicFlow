@@ -69,7 +69,7 @@ function VolumeMeter({ volume, isSpeaking }: { volume: number; isSpeaking: boole
       <div className="h-2 overflow-hidden rounded-full bg-ink-line">
         <div
           className="h-full rounded-full transition-[width] duration-100"
-          style={{ width: `${pct}%`, backgroundColor: quiet ? "#ff6b6b" : "#54d6c4" }}
+          style={{ width: `${pct}%`, backgroundColor: quiet ? "#ff6b6b" : "var(--color-pulse)" }}
         />
       </div>
     </div>

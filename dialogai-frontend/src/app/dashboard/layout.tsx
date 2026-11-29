@@ -4,9 +4,9 @@ import { DashboardNav } from "@/components/dashboard/nav";
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-ink">
+      <div className="min-h-screen">
         <DashboardNav />
-        <div className="mx-auto max-w-6xl px-6 py-10">{children}</div>
+        <div className="sf-shell py-8 lg:py-12">{children}</div>
       </div>
     </ProtectedRoute>
   );

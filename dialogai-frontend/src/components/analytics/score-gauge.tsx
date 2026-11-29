@@ -10,10 +10,10 @@ interface ScoreGaugeProps {
 }
 
 const COLORS = {
-  signal: "#ff9f4a",
-  pulse: "#54d6c4",
-  flag: "#ff6b6b",
-  slate: "#8b93a6",
+  signal: "var(--color-signal)",
+  pulse: "var(--color-pulse)",
+  flag: "var(--color-flag)",
+  slate: "var(--color-slate)",
 };
 
 function scoreColor(score: number): "pulse" | "signal" | "flag" {
@@ -24,7 +24,7 @@ function scoreColor(score: number): "pulse" | "signal" | "flag" {
 
 export function ScoreGauge({ score, label, color, size = "sm" }: ScoreGaugeProps) {
   const resolvedColor = color ?? scoreColor(score);
-  const hex = COLORS[resolvedColor];
+  const accent = COLORS[resolvedColor];
   const isLg = size === "lg";
   const dim = isLg ? 140 : 88;
   const cx = dim / 2;
@@ -49,7 +49,7 @@ export function ScoreGauge({ score, label, color, size = "sm" }: ScoreGaugeProps
         <circle
           cx={cx} cy={cx} r={r}
           fill="none"
-          stroke="#262d3a"
+          stroke="var(--color-ink-line)"
           strokeWidth={stroke}
           strokeDasharray={`${arcLen} ${circumference}`}
           strokeDashoffset={0}
@@ -60,7 +60,7 @@ export function ScoreGauge({ score, label, color, size = "sm" }: ScoreGaugeProps
         <circle
           cx={cx} cy={cx} r={r}
           fill="none"
-          stroke={hex}
+          stroke={accent}
           strokeWidth={stroke}
           strokeDasharray={`${arcLen} ${circumference}`}
           strokeDashoffset={offset}
@@ -72,7 +72,7 @@ export function ScoreGauge({ score, label, color, size = "sm" }: ScoreGaugeProps
         <text
           x={cx} y={cx + (isLg ? 6 : 4)}
           textAnchor="middle"
-          fill="#f4f1e8"
+          fill="var(--color-paper)"
           fontSize={isLg ? 28 : 17}
           fontFamily="var(--font-plex-mono, monospace)"
           fontWeight="500"

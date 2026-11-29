@@ -3,8 +3,11 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, LoaderCircle, Mic, Video } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ArrowLeft, ChevronDown, LoaderCircle, Mic, Video } from "lucide-react";
+import { useAuth } from "@/components/auth/auth-provider";
+import { Quill, QuillStage, Wordmark } from "@/components/sonicflow/identity";
+import { readJournal, type PracticeContext } from "@/lib/practice";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { LiveWaveform } from "@/components/session/live-waveform";
 import { WebcamPanel } from "@/components/session/webcam-panel";
@@ -33,6 +36,15 @@ function SessionPageInner() {
   const searchParams = useSearchParams();
   const scenario = getScenario(searchParams.get("scenario"));
   const sessionId = searchParams.get("session_id") ?? "";
+  const { user } = useAuth();
+  const userId = user?.id;
+  const reduceMotion = useReducedMotion();
+  const [context, setContext] = useState<PracticeContext>();
+  const [showMetrics, setShowMetrics] = useState(true);
+
+  useEffect(() => {
+    if (userId) setContext(readJournal(userId).sessions[sessionId]);
+  }, [userId, sessionId]);
 
   const [phase, setPhase] = useState<Phase>("setup");
   const [errorMsg, setErrorMsg] = useState("");
@@ -70,13 +82,13 @@ function SessionPageInner() {
     return () => window.clearInterval(id);
   }, [phase, body]);
 
-  const enableDevices = useCallback(async () => {
+  const enableDevices = useCallback(async (withVideo: boolean) => {
     if (!sessionId) {
       setErrorMsg("No session ID. Go back and choose a scenario.");
       setPhase("error");
       return;
     }
-    const ok = await media.startPreview();
+    const ok = await media.startPreview(withVideo);
     if (!ok) return;
     setPhase("preflight");
   }, [media, sessionId]);
@@ -203,23 +215,25 @@ function SessionPageInner() {
 
   const recording = phase === "recording";
   const [tLo, tHi] = scenario.targetSeconds;
+  const target = context?.goal?.minutes ? context.goal.minutes * 60 : null;
   const elapsed = media.elapsed;
-  const timeTone = elapsed < tLo ? "text-paper" : elapsed <= tHi ? "text-pulse" : "text-signal";
+  const timeTone = target ? (elapsed >= target ? "text-pulse" : "text-paper") : elapsed < tLo ? "text-paper" : elapsed <= tHi ? "text-pulse" : "text-signal";
   const bodyEnabled = media.hasVideo && body.status === "ready";
 
   return (
     <ProtectedRoute>
-      <div className="flex min-h-screen flex-col bg-ink lg:h-screen lg:overflow-hidden">
+      <div className="flex min-h-screen flex-col">
         {/* Top bar */}
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-ink-line px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sf-nav sticky top-0 z-20 shrink-0 border-b border-ink-line">
+          <div className="sf-shell flex flex-wrap items-center justify-between gap-3 py-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             {!recording && phase !== "finishing" && (
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/dashboard" aria-label="Back to dashboard"><ArrowLeft className="h-4 w-4" /></Link>
               </Button>
             )}
-            <span className="hidden font-display text-xl italic text-paper sm:inline">DialogAI</span>
-            <Badge variant={recording ? "signal" : "default"}>{scenario.name}</Badge>
+            {recording || phase === "finishing" ? <Wordmark href={null} /> : <Wordmark href="/dashboard" />}
+            {recording && <Badge variant="flag"><span className="mr-1.5 inline-block size-1.5 rounded-full bg-flag" />Recording</Badge>}
           </div>
           <div className="flex items-center gap-4">
             <div className="flex flex-col items-end">
@@ -227,28 +241,28 @@ function SessionPageInner() {
                 <span className={`font-data text-3xl tabular-nums ${timeTone}`}>{formatClock(elapsed)}</span>
                 {recording && <span className="h-2 w-2 animate-pulse rounded-full bg-flag" />}
               </div>
-              <span className="font-data text-[10px] text-slate-dim">target {formatClock(tLo)}–{formatClock(tHi)}</span>
+              <span className="font-data text-[10px] text-slate-dim">{target ? `goal ${formatClock(target)}` : `target ${formatClock(tLo)}–${formatClock(tHi)}`}</span>
             </div>
             {phase === "preflight" && (
               <Button size="lg" onClick={startCountdown}>Start recording</Button>
             )}
             {recording && (
-              <Button size="lg" variant="destructive" onClick={finish}>End &amp; analyse</Button>
+              <Button size="lg" variant="destructive" onClick={finish}>Finish practice</Button>
             )}
             {phase === "finishing" && (
               <Button size="lg" disabled><LoaderCircle className="h-4 w-4 animate-spin" />{finishStep}</Button>
             )}
           </div>
+          </div>
         </header>
 
-        <div className="grid flex-1 lg:grid-cols-[1fr_360px] lg:overflow-hidden">
-          {/* Main column */}
-          <main className="flex flex-col gap-4 p-4 sm:p-6 lg:overflow-y-auto">
+        <div className="sf-shell grid flex-1 content-start items-start gap-5 py-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)] lg:py-9">
+          <main className="flex min-w-0 flex-col gap-4">
             {phase === "setup" && (
               <SetupCard
-                scenarioName={scenario.name}
-                description={scenario.description}
-                focus={scenario.focus}
+                scenarioName={context?.goal?.topic ?? scenario.name}
+                description={context?.goal?.description || scenario.description}
+                focus={context?.goal?.focus ? [context.goal.focus] : scenario.focus}
                 onEnable={enableDevices}
                 requesting={media.status === "requesting"}
                 error={media.error}
@@ -256,7 +270,15 @@ function SessionPageInner() {
             )}
 
             {phase !== "setup" && (
-              <div className="relative">
+              <section className={`sf-panel p-4 sm:px-5 ${recording ? "order-first" : ""}`}>
+                <p className="sf-kicker">{scenario.name}</p>
+                <h1 className="mt-1 break-words font-display text-3xl">{context?.goal?.topic ?? "Your practice run"}</h1>
+                {context?.goal?.focus && <p className="mt-1 break-words text-sm text-slate">Focus · {context.goal.focus}</p>}
+              </section>
+            )}
+
+            {phase !== "setup" && (media.hasVideo || phase === "countdown") && (
+              <div className={`relative ${recording ? "order-last" : ""}`}>
                 <WebcamPanel
                   videoRef={media.videoRef}
                   isActive={media.status === "ready" || media.status === "recording"}
@@ -270,9 +292,9 @@ function SessionPageInner() {
                     {phase === "countdown" && (
                       <motion.div
                         key={countdown}
-                        initial={{ opacity: 0, scale: 1.4 }}
+                        initial={reduceMotion ? false : { opacity: 0, scale: 1.4 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.8 }}
+                        exit={reduceMotion ? undefined : { opacity: 0, scale: 0.8 }}
                         className="absolute inset-0 flex items-center justify-center bg-ink/40"
                       >
                         <span className="font-display text-8xl text-paper">{countdown}</span>
@@ -287,7 +309,7 @@ function SessionPageInner() {
             )}
 
             {phase !== "setup" && (
-              <div className="flex h-16 items-center rounded-xl border border-ink-line bg-ink-raised px-4">
+              <div className="sf-panel flex h-16 items-center px-4">
                 <LiveWaveform levels={media.levels} isActive={media.status === "ready" || recording} className="h-10 w-full" />
               </div>
             )}
@@ -302,7 +324,7 @@ function SessionPageInner() {
             )}
 
             {recording && (
-              <div className="rounded-xl border border-ink-line bg-ink-raised px-5 py-4">
+              <div className="sf-panel px-5 py-4">
                 <p className="mb-2 font-data text-[10px] uppercase tracking-widest text-slate-dim">
                   Live transcript <span className="normal-case tracking-normal">· <span className="text-flag">fillers</span> · <span className="text-signal">hedges</span></span>
                 </p>
@@ -323,14 +345,22 @@ function SessionPageInner() {
           </main>
 
           {/* Sidebar */}
-          <aside className="flex flex-col border-t border-ink-line bg-ink-raised lg:overflow-hidden lg:border-l lg:border-t-0">
-            <div className="flex shrink-0 items-center justify-between border-b border-ink-line px-5 py-3.5">
-              <span className="text-sm font-medium text-paper">{phase === "preflight" || phase === "setup" ? "Pre-flight check" : "Live coach"}</span>
-              {recording && <span className="flex items-center gap-1.5 font-data text-[10px] uppercase text-pulse"><span className="h-1.5 w-1.5 rounded-full bg-pulse" />on</span>}
+          <aside className="min-w-0 space-y-4">
+            <QuillStage className="flex min-h-36 items-center gap-2 px-3 py-3">
+              <Quill className="w-[35%] max-w-32 shrink-0" />
+              <div className="sf-bubble min-w-0 p-3 text-sm leading-relaxed">
+                <p className="sf-handwritten text-2xl leading-none">Quill says</p>
+                <p className="mt-1">{recording ? "Take a breath. You can pause between points." : "A little practice makes the real thing easier."}</p>
+              </div>
+            </QuillStage>
+            <div className="sf-panel">
+            <div className="flex items-center justify-between gap-2 border-b border-ink-line px-5 py-3">
+              <h2 className="font-display text-2xl">{phase === "preflight" || phase === "setup" ? "Ready check" : "Live metrics"}</h2>
+              {recording && <Button type="button" variant="ghost" size="sm" aria-expanded={showMetrics} aria-controls="practice-metrics" onClick={() => setShowMetrics(!showMetrics)}>{showMetrics ? "Hide" : "Show"} <ChevronDown size={16} /></Button>}
             </div>
-            <div className="flex-1 p-5 lg:overflow-y-auto">
+            <div className="p-5" id="practice-metrics" hidden={recording && !showMetrics}>
               {phase === "setup" && (
-                <p className="text-sm text-slate">Turn on your camera and microphone to run the pre-flight check.</p>
+                <p className="text-sm text-slate">Choose microphone only or turn on your camera for optional body-language feedback.</p>
               )}
               {phase === "preflight" && (
                 <div className="flex flex-col gap-5">
@@ -341,8 +371,7 @@ function SessionPageInner() {
                     </Button>
                   )}
                   <p className="text-xs leading-relaxed text-slate-dim">
-                    Video and audio are analysed in your browser during the session; the recording is uploaded to your
-                    DialogAI server for transcription afterwards.
+                    Your browser provides the live transcript. Audio is sent to SonicFlow for analysis after practice. If you use your camera, video is uploaded for replay.
                   </p>
                 </div>
               )}
@@ -366,6 +395,7 @@ function SessionPageInner() {
                 />
               )}
             </div>
+            </div>
           </aside>
         </div>
       </div>
@@ -377,27 +407,24 @@ function SetupCard({ scenarioName, description, focus, onEnable, requesting, err
   scenarioName: string;
   description: string;
   focus: string[];
-  onEnable: () => void;
+  onEnable: (withVideo: boolean) => void;
   requesting: boolean;
   error: string | null;
 }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      className="mx-auto mt-4 w-full max-w-xl rounded-2xl border border-ink-line bg-ink-raised p-8 text-center">
-      <h1 className="font-display text-3xl text-paper">{scenarioName}</h1>
-      <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-slate">{description}</p>
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
+    <div className="sf-panel w-full p-5 sm:p-8">
+      <p className="sf-kicker">Before you begin</p>
+      <h1 className="sf-section-title mt-3 break-words">{scenarioName}</h1>
+      <p className="mt-3 max-w-lg break-words text-sm leading-relaxed text-slate">{description}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
         {focus.map((f) => <Badge key={f} variant="pulse">{f}</Badge>)}
       </div>
-      <div className="mt-8 flex justify-center gap-6 text-slate-dim">
-        <span className="flex items-center gap-2 text-xs"><Video className="h-4 w-4" /> Camera</span>
-        <span className="flex items-center gap-2 text-xs"><Mic className="h-4 w-4" /> Microphone</span>
+      <div className="mt-7 flex flex-wrap gap-2">
+        <Button onClick={() => onEnable(false)} disabled={requesting}><Mic size={17} /> {requesting ? "Waiting for permission…" : "Use microphone only"}</Button>
+        <Button variant="outline" onClick={() => onEnable(true)} disabled={requesting}><Video size={17} /> Turn on camera &amp; mic</Button>
       </div>
-      <Button size="lg" className="mt-6" onClick={onEnable} disabled={requesting}>
-        {requesting ? <><LoaderCircle className="h-4 w-4 animate-spin" /> Waiting for permission…</> : "Turn on camera & mic"}
-      </Button>
       {error && <p role="alert" className="mt-4 text-sm text-flag">{error}</p>}
-    </motion.div>
+    </div>
   );
 }
 

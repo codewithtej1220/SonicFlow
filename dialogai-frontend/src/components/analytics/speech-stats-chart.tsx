@@ -36,7 +36,7 @@ export function SpeechStatsChart({ fillerCount, wpm }: SpeechStatsChartProps) {
       {bars.map((d) => {
         const pct = Math.min((d.value / d.max) * 100, 100);
         const benchmarkPct = (d.benchmark / d.max) * 100;
-        const color = d.isGood ? "#54d6c4" : pct < 60 ? "#ff9f4a" : "#ff6b6b";
+        const color = d.isGood ? "var(--color-pulse)" : pct < 60 ? "#ff9f4a" : "#ff6b6b";
 
         return (
           <div key={d.name}>

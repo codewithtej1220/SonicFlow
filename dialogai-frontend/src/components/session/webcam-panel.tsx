@@ -48,14 +48,14 @@ export function WebcamPanel({ videoRef, isActive, hasVideo, isRecording, live, s
           <ellipse
             cx="80" cy="38" rx="15" ry="20"
             fill="none"
-            stroke={framedWell ? "#54d6c4" : "#ff9f4a"}
+            stroke={framedWell ? "var(--color-pulse)" : "#ff9f4a"}
             strokeWidth="0.6"
             strokeDasharray="2 1.5"
           />
           <path
             d="M44 90 C48 70 62 63 80 62 C98 63 112 70 116 90"
             fill="none"
-            stroke={framedWell ? "#54d6c4" : "#ff9f4a"}
+            stroke={framedWell ? "var(--color-pulse)" : "#ff9f4a"}
             strokeWidth="0.6"
             strokeDasharray="2 1.5"
           />

@@ -10,6 +10,7 @@ Feedback and progress read the analysed session's insight JSON, so they need no 
 """
 import uuid
 from dataclasses import asdict
+from datetime import timezone
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -130,21 +131,27 @@ def progress(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
-    sessions = _analysed_sessions(current_user, db)
-    if topic:
-        want = topic.strip().lower()
-        sessions = [(s, d) for s, d in sessions if (d.get("coach") or {}).get("topic", "").lower() == want]
-    return {
-        "topic": topic,
-        "attempts": [
-            {
-                "n": n,
-                "session_id": str(s.id),
-                "date": s.created_at.isoformat() if s.created_at else None,
-                "fillers_per_min": (d.get("speech") or {}).get("fillers_per_minute"),
-                "wpm": (d.get("speech") or {}).get("words_per_minute"),
-                "gap_percent": (d.get("coach") or {}).get("gap_percent"),
-            }
-            for n, (s, d) in enumerate(sessions, start=1)
-        ],
-    }
+    want = topic.strip().lower() if topic else None
+    previous_by_scenario: dict[uuid.UUID, dict] = {}
+    attempts = []
+    for session, data in _analysed_sessions(current_user, db):
+        previous = previous_by_scenario.get(session.scenario_id)
+        previous_by_scenario[session.scenario_id] = data
+        coach = data.get("coach") or {}
+        if want and coach.get("topic", "").lower() != want:
+            continue
+        speech = data.get("speech") or {}
+        finished_at = session.ended_at or session.created_at
+        if finished_at is not None and finished_at.tzinfo is None:
+            finished_at = finished_at.replace(tzinfo=timezone.utc)
+        attempts.append({
+            "n": len(attempts) + 1,
+            "session_id": str(session.id),
+            "date": session.created_at.isoformat() if session.created_at else None,
+            "finished_at": finished_at.isoformat() if finished_at else None,
+            "fillers_per_min": speech.get("fillers_per_minute"),
+            "wpm": speech.get("words_per_minute"),
+            "gap_percent": coach.get("gap_percent"),
+            "badges": badges(data, previous),
+        })
+    return {"topic": topic, "attempts": attempts}

@@ -198,7 +198,7 @@ export const SessionVideoPlayer = forwardRef<VideoPlayerHandle, SessionVideoPlay
                       onClick={() => seekTo(Math.max(0, e.timestamp_offset_seconds - 1))}
                       title={`${formatClock(e.timestamp_offset_seconds)} · ${e.message}`}
                       aria-label={`Jump to ${categoryMeta(e.category).label} at ${formatClock(e.timestamp_offset_seconds)}`}
-                      className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-raised ${sev.dot} transition-transform hover:scale-150`}
+                      className={`absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-sm border-2 border-ink-raised ${sev.dot} transition-transform hover:scale-150`}
                       style={{ left: `${Math.min(e.timestamp_offset_seconds / total, 1) * 100}%` }}
                     />
                   );
@@ -231,9 +231,9 @@ export const SessionVideoPlayer = forwardRef<VideoPlayerHandle, SessionVideoPlay
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-dim">
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-flag" /> Caution</span>
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-signal" /> Tip</span>
-            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-pulse" /> Strength</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs bg-flag" /> Caution</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs bg-signal" /> Tip</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-xs bg-pulse" /> Strength</span>
           </div>
         </CardContent>
       </Card>

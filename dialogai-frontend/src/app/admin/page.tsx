@@ -98,7 +98,7 @@ export default function AdminDashboardPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-ink">
+      <div className="min-h-screen">
         <DashboardNav />
 
         <div className="mx-auto max-w-6xl px-6 py-10">
@@ -147,7 +147,7 @@ export default function AdminDashboardPage() {
                 <div className="flex flex-col gap-6">
                   {/* Health status */}
                   <div className="flex items-center gap-3">
-                    <span className={`h-2.5 w-2.5 rounded-full ${health.status === "ok" ? "bg-pulse" : "bg-flag"}`} />
+                    <span className={`h-0.5 w-3 ${health.status === "ok" ? "bg-pulse" : "bg-flag"}`} />
                     <span className="font-data text-sm text-paper capitalize">{health.status}</span>
                   </div>
 

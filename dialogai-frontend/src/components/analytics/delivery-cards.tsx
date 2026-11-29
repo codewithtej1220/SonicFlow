@@ -5,7 +5,7 @@ import type { BodyInsights, SessionInsights, VoiceInsights } from "@/lib/types";
 import { formatClock } from "@/lib/feedback-meta";
 
 function Meter({ label, value, display, good, hint }: { label: string; value: number; display: string; good: boolean | null; hint?: string }) {
-  const color = good === null ? "#8b93a6" : good ? "#54d6c4" : "#ff9f4a";
+  const color = good === null ? "var(--color-slate)" : good ? "var(--color-pulse)" : "var(--color-signal)";
   return (
     <div>
       <div className="mb-1 flex items-baseline justify-between">
@@ -75,16 +75,16 @@ export function BodyLanguageCard({ body, timeline }: { body: BodyInsights; timel
           <div className="h-40 w-full">
             <ResponsiveContainer>
               <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-                <CartesianGrid stroke="#262d3a" vertical={false} />
-                <XAxis dataKey="label" tick={{ fill: "#5b6275", fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={24} />
-                <YAxis domain={[0, 100]} tick={{ fill: "#5b6275", fontSize: 10 }} axisLine={false} tickLine={false} />
+                <CartesianGrid stroke="var(--color-ink-line)" vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: "var(--color-slate-dim)", fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={24} />
+                <YAxis domain={[0, 100]} tick={{ fill: "var(--color-slate-dim)", fontSize: 10 }} axisLine={false} tickLine={false} />
                 <Tooltip
-                  cursor={{ stroke: "#8b93a6", strokeDasharray: "3 3" }}
-                  contentStyle={{ background: "#11151b", border: "1px solid #262d3a", borderRadius: 8, fontSize: 12 }}
-                  labelStyle={{ color: "#8b93a6" }}
+                  cursor={{ stroke: "var(--color-slate)", strokeDasharray: "3 3" }}
+                  contentStyle={{ background: "var(--color-ink-raised)", color: "var(--color-paper)", border: "1px solid var(--color-ink-line)", borderRadius: 8, fontSize: 12 }}
+                  labelStyle={{ color: "var(--color-slate)" }}
                   formatter={(v, _n, item) => [`${v}${(item?.payload as { eye?: boolean })?.eye ? " · eye contact" : " · looking away"}`, "Attention"]}
                 />
-                <Line type="monotone" dataKey="attention" stroke="#54d6c4" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                <Line type="monotone" dataKey="attention" stroke="var(--color-pulse)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>

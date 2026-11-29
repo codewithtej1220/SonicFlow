@@ -39,7 +39,7 @@ export const categoryMeta = (c: string): CategoryMeta => CATEGORY_META[c] ?? CAT
 export const SEVERITY_STYLES = {
   warning: { text: "text-flag", border: "border-flag/40", bg: "bg-flag/10", dot: "bg-flag", hex: "#ff6b6b" },
   info: { text: "text-signal", border: "border-signal/40", bg: "bg-signal/10", dot: "bg-signal", hex: "#ff9f4a" },
-  positive: { text: "text-pulse", border: "border-pulse/40", bg: "bg-pulse/10", dot: "bg-pulse", hex: "#54d6c4" },
+  positive: { text: "text-pulse", border: "border-pulse/40", bg: "bg-pulse/10", dot: "bg-pulse", hex: "#aebfff" },
 } as const;
 
 export const severityStyle = (s: string) => SEVERITY_STYLES[s as keyof typeof SEVERITY_STYLES] ?? SEVERITY_STYLES.info;

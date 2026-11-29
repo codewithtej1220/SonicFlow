@@ -105,6 +105,8 @@ def test_feedback_and_progress_after_analysis(monkeypatch):
     assert [(a["n"], a["fillers_per_min"], a["gap_percent"]) for a in all_attempts] == [(1, 9.0, None), (2, 2.5, 40.0)]
     solar = client.get("/coach/progress", params={"topic": "solar energy"}, headers=headers).json()["attempts"]
     assert [a["session_id"] for a in solar] == [second["id"]]
+    assert set(solar[0]["badges"]) == set(fb["badges"])
+    assert solar[0]["finished_at"].endswith("+00:00")
 
 
 def test_coach_routes_require_login(monkeypatch):

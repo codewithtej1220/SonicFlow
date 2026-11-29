@@ -2,201 +2,210 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { ArrowRight, BarChart3, Check, Flame, Timer } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ProtectedRoute } from "@/components/auth/protected-route";
-import { DashboardNav } from "@/components/dashboard/nav";
+import { useAuth } from "@/components/auth/auth-provider";
 import { TrendChart } from "@/components/analytics/trend-chart";
-import { ScoreGauge } from "@/components/analytics/score-gauge";
-import { Badge } from "@/components/ui/badge";
+import { DashboardNav } from "@/components/dashboard/nav";
+import { DotField } from "@/components/sonicflow/identity";
+import { DailyCard } from "@/components/sonicflow/daily-card";
+import { QuillStages } from "@/components/sonicflow/quill-stages";
+import { BadgeShelf, GrowthCard } from "@/components/sonicflow/rewards";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { analyticsApi } from "@/lib/api";
-import { SCENARIOS, getScenario } from "@/lib/scenarios";
+import { analyticsApi, coachApi, type PracticeAttempt } from "@/lib/api";
+import { dayKey, readJournal } from "@/lib/practice";
+import { getScenario, SCENARIOS } from "@/lib/scenarios";
 import type { SessionAnalytics } from "@/lib/types";
 
+const metrics = [
+  { key: "fillers_per_min", label: "Fillers / min", unit: "fillers/min", precision: 1 },
+  { key: "wpm", label: "Pace", unit: "wpm", precision: 0 },
+  { key: "gap_percent", label: "Transcript gap", unit: "%", precision: 0 },
+] as const;
+type Metric = (typeof metrics)[number];
+
 export default function AnalyticsHistoryPage() {
+  return <ProtectedRoute><DashboardNav /><ProgressDashboard /></ProtectedRoute>;
+}
+
+function ProgressDashboard() {
+  const { user } = useAuth();
+  const userId = user?.id;
   const [history, setHistory] = useState<SessionAnalytics[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [attempts, setAttempts] = useState<PracticeAttempt[]>([]);
+  const [journal, setJournal] = useState<ReturnType<typeof readJournal>>();
+  const [loading, setLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(false);
+  const [progressError, setProgressError] = useState(false);
+  const [request, setRequest] = useState(0);
+  const [filter, setFilter] = useState("");
+  const [metric, setMetric] = useState<Metric>(metrics[0]);
 
   useEffect(() => {
-    analyticsApi.getHistory()
-      .then(setHistory)
-      .finally(() => setIsLoading(false));
-  }, []);
+    if (!userId) return;
+    let active = true;
+    setJournal(readJournal(userId));
+    setLoading(true);
+    setHistoryError(false);
+    setProgressError(false);
+    Promise.allSettled([analyticsApi.getHistory(), coachApi.progress()]).then(([historyResult, progressResult]) => {
+      if (!active) return;
+      if (historyResult.status === "fulfilled") setHistory(historyResult.value);
+      else setHistoryError(true);
+      if (progressResult.status === "fulfilled") setAttempts(progressResult.value.attempts);
+      else setProgressError(true);
+      setLoading(false);
+    });
+    return () => { active = false; };
+  }, [userId, request]);
 
-  const scored = history.filter((s) => s.score !== null);
-  // Hide sessions that were picked but never recorded.
-  const listed = history.filter((s) => s.score || s.analysis_status || s.duration_seconds);
-  const byScenario = SCENARIOS.map((sc) => {
-    const runs = scored.filter((s) => s.scenario_type === sc.type);
-    return {
-      scenario: sc,
-      count: runs.length,
-      best: runs.length ? Math.max(...runs.map((r) => r.score!.overall_score)) : null,
-      latest: runs.length ? runs[0].score!.overall_score : null,
-      first: runs.length ? runs[runs.length - 1].score!.overall_score : null,
-    };
+  const scored = history.filter((session) => session.score);
+  const average = scored.length ? Math.round(scored.reduce((sum, session) => sum + session.score!.overall_score, 0) / scored.length) : null;
+  const listed = history.filter((session) => session.score || session.analysis_status || session.duration_seconds);
+  const earned = new Set(attempts.flatMap((attempt) => attempt.badges ?? []));
+  const finishedDays = new Set(attempts.flatMap((attempt) => {
+    const date = attempt.finished_at ?? attempt.date;
+    return date ? [dayKey(new Date(date))] : [];
+  }));
+  const today = new Date();
+  const todayKey = dayKey(today);
+  const todayDone = attempts.some((attempt) => journal?.sessions[attempt.session_id]?.daily === todayKey);
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() - 6 + i);
+    return { key: dayKey(date), label: date.toLocaleDateString(undefined, { weekday: "short" }), done: finishedDays.has(dayKey(date)) };
   });
+  const cursor = new Date(today);
+  if (!finishedDays.has(todayKey)) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  while (finishedDays.has(dayKey(cursor))) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
 
-  // Averages across all scored sessions
-  const avg = scored.length > 0 ? {
-    overall: scored.reduce((a, s) => a + s.score!.overall_score, 0) / scored.length,
-    clarity: scored.reduce((a, s) => a + s.score!.clarity_score, 0) / scored.length,
-    confidence: scored.reduce((a, s) => a + s.score!.confidence_score, 0) / scored.length,
-    engagement: scored.reduce((a, s) => a + s.score!.engagement_score, 0) / scored.length,
-  } : null;
+  const topics = journal?.goals.filter((goal) => attempts.some((attempt) => journal.sessions[attempt.session_id]?.goal?.id === goal.id)) ?? [];
+  const selected = filter ? attempts.filter((attempt) => journal?.sessions[attempt.session_id]?.goal?.id === filter) : attempts;
+  const graph = selected.map((attempt, i) => ({ n: i + 1, value: attempt[metric.key] == null ? null : Number(attempt[metric.key]?.toFixed(metric.precision)) }));
+  const recent = graph.filter(({ value }) => value != null && Number.isFinite(value)).at(-1)?.value;
+  const runCount = progressError ? scored.length : attempts.length;
 
   return (
-    <ProtectedRoute>
-      <div className="min-h-screen bg-ink">
-        <DashboardNav />
-
-        <div className="mx-auto max-w-6xl px-6 py-10">
-          <div className="mb-8 flex items-center justify-between">
-            <div>
-              <h1 className="font-display text-3xl text-paper">Progress history</h1>
-              <p className="mt-1 text-sm text-slate">
-                {scored.length} scored session{scored.length !== 1 ? "s" : ""}
-              </p>
-            </div>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/dashboard">← Dashboard</Link>
-            </Button>
-          </div>
-
-          {isLoading && (
-            <p className="text-sm text-slate-dim">Loading your history…</p>
-          )}
-
-          {!isLoading && history.length === 0 && (
-            <Card>
-              <CardContent className="py-16 text-center">
-                <p className="text-slate-dim">No sessions yet.</p>
-                <Button className="mt-4" asChild>
-                  <Link href="/dashboard">Start your first session</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {!isLoading && history.length > 0 && (
-            <div className="flex flex-col gap-8">
-
-              {/* Overall averages */}
-              {avg && (
-                <Card>
-                  <CardHeader>
-                    <CardTitle>All-time averages</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex flex-wrap justify-around gap-6 py-2">
-                      <ScoreGauge score={avg.overall} label="Overall" size="lg" />
-                      <div className="flex flex-wrap justify-center gap-6">
-                        <ScoreGauge score={avg.clarity} label="Clarity" />
-                        <ScoreGauge score={avg.confidence} label="Confidence" />
-                        <ScoreGauge score={avg.engagement} label="Engagement" />
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Trend chart */}
-              {scored.length >= 2 && (
-                <Card>
-                  <CardHeader><CardTitle>Score trend</CardTitle></CardHeader>
-                  <CardContent>
-                    <TrendChart history={history} />
-                  </CardContent>
-                </Card>
-              )}
-
-              {/* Per-scenario progress */}
-              <Card>
-                <CardHeader><CardTitle>By scenario</CardTitle></CardHeader>
-                <CardContent>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {byScenario.map(({ scenario, count, best, latest, first }) => (
-                      <div key={scenario.type} className="rounded-lg border border-ink-line bg-ink px-4 py-3">
-                        <p className="text-sm text-paper">{scenario.name}</p>
-                        {count === 0 ? (
-                          <Link href={`/dashboard?scenario=${scenario.type}`} className="mt-1 inline-block text-xs text-signal hover:underline">
-                            Not tried yet — start →
-                          </Link>
-                        ) : (
-                          <div className="mt-1 flex items-baseline gap-3 font-data text-xs text-slate">
-                            <span>{count} run{count > 1 ? "s" : ""}</span>
-                            <span>best <span className="text-paper">{Math.round(best!)}</span></span>
-                            <span>latest <span className="text-paper">{Math.round(latest!)}</span></span>
-                            {count > 1 && (
-                              <span className={latest! - first! >= 0 ? "text-pulse" : "text-flag"}>
-                                {latest! - first! >= 0 ? "+" : ""}{Math.round(latest! - first!)}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              {/* Session list */}
-              <Card>
-                <CardHeader><CardTitle>All sessions</CardTitle></CardHeader>
-                <CardContent>
-                  <div className="flex flex-col divide-y divide-ink-line">
-                    {listed.map((session, i) => (
-                      <motion.div
-                        key={session.session_id}
-                        initial={{ opacity: 0, x: -8 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.04 }}
-                        className="flex items-center justify-between py-4"
-                      >
-                        <div className="flex items-center gap-4">
-                          <span className="font-data text-xs text-slate-dim w-8">
-                            #{listed.length - i}
-                          </span>
-                          <div>
-                            <p className="text-sm text-paper">
-                              {session.scenario_type ? getScenario(session.scenario_type).name : "Session"}
-                            </p>
-                            <p className="text-xs text-slate">
-                              {session.started_at ? new Date(session.started_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—"}
-                              {" · "}
-                              {session.feedback.length} feedback event{session.feedback.length !== 1 ? "s" : ""}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-4">
-                          {session.score ? (
-                            <div className="flex items-center gap-3">
-                              <span className="font-data text-2xl text-paper">
-                                {Math.round(session.score.overall_score)}
-                              </span>
-                              <span className="text-xs text-slate-dim">/100</span>
-                            </div>
-                          ) : (
-                            <Badge variant={session.analysis_status === "failed" ? "flag" : "default"}>
-                              {session.analysis_status === "failed" ? "Failed"
-                                : session.analysis_status ? "Analysing" : "No recording"}
-                            </Badge>
-                          )}
-                          <Button variant="outline" size="sm" asChild>
-                            <Link href={`/analytics/${session.session_id}`}>View</Link>
-                          </Button>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
+    <main className="sf-shell py-8 lg:py-12">
+      <header className="flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <p className="sf-kicker">Statistics and rewards</p>
+          <h1 className="sf-display mt-3">Your progress.</h1>
+          <p className="mt-3 text-slate">See how your speaking changes with practice.</p>
         </div>
+        <Button asChild><Link href="/goals">Start a practice <ArrowRight size={16} /></Link></Button>
+      </header>
+
+      {loading && <p className="mt-7 text-sm text-slate" role="status">Loading your progress…</p>}
+      {(historyError || progressError) && <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-flag" role="status">Some progress data couldn’t load. <Button type="button" variant="outline" size="sm" onClick={() => setRequest((value) => value + 1)}>Try again</Button></div>}
+
+      <div className="mt-7 grid grid-cols-3 gap-2 sm:gap-4">
+        {[
+          { label: "Analysed runs", value: loading || (historyError && progressError) ? "—" : runCount, icon: Timer },
+          { label: "Average score", value: average === null ? "—" : `${average}/100`, icon: BarChart3 },
+          { label: "Day streak", value: loading || progressError ? "—" : streak, icon: Flame },
+        ].map(({ icon: Icon, label, value }) => (
+          <div key={label} className="sf-panel min-w-0 p-3 sm:p-5">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate sm:text-sm"><Icon size={16} className="text-signal" aria-hidden /> {label}</div>
+            <p className="mt-2 font-display text-3xl sm:text-5xl">{value}</p>
+          </div>
+        ))}
       </div>
-    </ProtectedRoute>
+
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+        <div className="grid min-w-0 gap-5">
+          <section className="sf-panel sf-sky-panel relative overflow-hidden p-4 sm:p-6" aria-labelledby="chart-title">
+            <DotField className="right-4 top-3 h-8 w-16" />
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div><h2 id="chart-title" className="font-display text-3xl">Speaking trends</h2><p className="mt-1 text-sm text-slate">{recent == null ? "Compare your attempts." : `Latest: ${recent} ${metric.unit}`}</p></div>
+              <label className="grid max-w-full gap-1 text-xs text-slate">Talk
+                <select aria-label="Talk" className="sf-field max-w-[270px]" value={filter} onChange={(event) => setFilter(event.target.value)}>
+                  <option value="">All practice</option>
+                  {topics.map((goal) => <option key={goal.id} value={goal.id}>{goal.topic}</option>)}
+                </select>
+              </label>
+            </div>
+            <div className="my-5 flex flex-wrap gap-2">
+              {metrics.map((item) => <button type="button" key={item.key} className="sf-chip" aria-pressed={metric.key === item.key} onClick={() => setMetric(item)}>{item.label}</button>)}
+            </div>
+            {recent == null ? (
+              <div className="grid min-h-52 place-items-center rounded-2xl border border-dashed border-ink-line p-6 text-center text-sm text-slate">{loading ? "Loading attempts…" : progressError ? "Speaking trends are temporarily unavailable." : "There’s no data for this metric yet."}</div>
+            ) : (
+              <div className="h-57 w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+                  <LineChart data={graph} margin={{ top: 14, right: 16, left: -22, bottom: 5 }}>
+                    <CartesianGrid vertical={false} stroke="var(--color-ink-line)" strokeDasharray="4 5" />
+                    <XAxis dataKey="n" tickFormatter={(n: number) => `#${n}`} stroke="var(--color-slate-dim)" fontSize={11} />
+                    <YAxis domain={[0, "auto"]} stroke="var(--color-slate-dim)" fontSize={11} />
+                    <Tooltip cursor={{ stroke: "var(--color-slate-dim)" }} labelFormatter={(n) => `Attempt ${n}`} contentStyle={{ background: "var(--color-ink-raised)", borderColor: "var(--color-ink-line)", borderRadius: 12 }} />
+                    <Line name={metric.label} dataKey="value" stroke="var(--color-signal)" strokeWidth={2.5} dot={{ r: 4, stroke: "var(--color-signal)", fill: "var(--color-ink)" }} isAnimationActive={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </section>
+
+          {scored.length > 0 && (
+            <details className="sf-panel p-5 sm:p-6">
+              <summary className="cursor-pointer font-display text-3xl">Score breakdown</summary>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {(["clarity", "confidence", "engagement"] as const).map((key) => (
+                  <div className="rounded-2xl border border-ink-line bg-ink p-2.5 sm:p-4" key={key}>
+                    <p className="text-xs capitalize text-slate">{key}</p>
+                    <p className="mt-1 font-display text-3xl">{Math.round(scored.reduce((sum, entry) => sum + entry.score![`${key}_score`], 0) / scored.length)}/100</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-5"><TrendChart history={history} /></div>
+              <h3 className="mt-5 font-display text-2xl">By practice format</h3>
+              <ul className="mt-2 divide-y divide-ink-line">
+                {SCENARIOS.map((scenario) => {
+                  const runs = scored.filter((entry) => entry.scenario_type === scenario.type);
+                  if (!runs.length) return null;
+                  const best = Math.round(Math.max(...runs.map((entry) => entry.score!.overall_score)));
+                  return <li key={scenario.type} className="flex flex-wrap justify-between gap-2 py-3 text-sm"><span>{scenario.name}</span><span className="text-slate">{runs.length} {runs.length === 1 ? "run" : "runs"} · Best {best}/100</span></li>;
+                })}
+              </ul>
+            </details>
+          )}
+
+          <section className="sf-panel p-5 sm:p-6" aria-labelledby="history-title">
+            <h2 id="history-title" className="font-display text-3xl">Session history</h2>
+            {listed.length === 0 ? <p className="mt-3 text-sm text-slate">{loading ? "Loading sessions…" : historyError ? "Session history is temporarily unavailable." : "Your practice sessions will appear here."}</p> : (
+              <ul className="mt-3 divide-y divide-ink-line">
+                {listed.map((session) => (
+                  <li key={session.session_id} className="flex items-center justify-between gap-2 py-3">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm">{journal?.sessions[session.session_id]?.goal?.topic ?? session.scenario_name ?? getScenario(session.scenario_type).name}</p>
+                      <p className="mt-1 text-xs text-slate">{session.started_at && new Date(session.started_at).toLocaleDateString(undefined, { dateStyle: "medium" })}{session.score ? ` · ${Math.round(session.score.overall_score)}/100` : session.analysis_status === "failed" ? " · Analysis failed" : ""}</p>
+                    </div>
+                    <Button asChild variant="outline" size="sm"><Link href={`/analytics/${session.session_id}`}>View <ArrowRight size={13} /></Link></Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+        <aside className="grid min-w-0 gap-5">
+          <GrowthCard runs={runCount} />
+          {!progressError && <BadgeShelf earned={earned} />}
+          <section className="sf-panel p-5 sm:p-6" aria-labelledby="week-title">
+            <h2 id="week-title" className="font-display text-3xl">Last seven days</h2>
+            <ul className="mt-4 grid grid-cols-7 gap-1 text-center">
+              {week.map((day) => <li key={day.key} className="grid justify-items-center gap-1.5 text-[10px] text-slate" aria-label={`${day.key}: ${day.done ? "practised" : "no analysed practice"}`}><span className={`grid size-7 place-items-center rounded-full border border-ink-line ${day.done ? "sf-button-primary" : "bg-ink"}`}>{day.done && <Check size={13} aria-hidden />}</span>{day.label}</li>)}
+            </ul>
+          </section>
+          <DailyCard userId={userId} completed={todayDone} />
+        </aside>
+      </div>
+      <div className="mt-10 lg:mt-14">
+        <QuillStages runs={loading || (historyError && progressError) ? undefined : runCount} />
+      </div>
+    </main>
   );
 }

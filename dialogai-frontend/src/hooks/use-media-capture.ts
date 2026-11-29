@@ -36,7 +36,7 @@ export interface MediaCaptureState {
   /** Seconds of continuous silence while recording. */
   silenceSeconds: number;
   elapsed: number;
-  startPreview: () => Promise<boolean>;
+  startPreview: (withVideo?: boolean) => Promise<boolean>;
   startRecording: () => void;
   stopRecording: () => Promise<Recording>;
   release: () => void;
@@ -136,22 +136,22 @@ export function useMediaCapture(): MediaCaptureState {
     }
   }, []);
 
-  const startPreview = useCallback(async (): Promise<boolean> => {
+  const startPreview = useCallback(async (withVideo = true): Promise<boolean> => {
     if (streamRef.current) return true;
     setStatus("requesting");
     setError(null);
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
+        video: withVideo ? { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" } : false,
         audio: { echoCancellation: true, noiseSuppression: true },
       });
-      setHasVideo(true);
+      setHasVideo(withVideo);
     } catch (err) {
       const name = (err as DOMException)?.name;
-      if (name === "NotAllowedError" || name === "SecurityError") {
-        setStatus("denied");
-        setError("Camera and microphone access was blocked. Allow access in your browser's address bar, then try again.");
+      if (name === "NotAllowedError" || name === "SecurityError" || !withVideo) {
+        setStatus(name === "NotAllowedError" || name === "SecurityError" ? "denied" : "error");
+        setError(withVideo ? "Camera or microphone access was blocked. You can try microphone only." : "Couldn’t access your microphone. Check browser permissions and try again.");
         return false;
       }
       // No camera (or it's busy) — fall back to microphone only.
