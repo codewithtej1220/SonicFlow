@@ -3,7 +3,7 @@ Speech-to-text that never translates.
 
   1. Wispr Flow (preferred): its desktop app types the talk into the practice
      page, and the text is uploaded with the recording.
-  2. Shruti (offline backup): reads the recording when that text is missing or
+  2. Shruti (built-in backup): reads the recording when that text is missing or
      clearly incomplete. It writes Hindi in Devanagari and English in Latin
      letters, so a switch to Hindi stays visible to the analysis.
 
@@ -86,7 +86,7 @@ def _run_shruti(clips: list[np.ndarray]) -> list[str]:
             with _pool_lock:
                 if _pool is pool:
                     _pool = None
-    raise RuntimeError("the offline transcriber stopped unexpectedly. Close other apps to free up memory, then try again")
+    raise RuntimeError("Shruti stopped unexpectedly, possibly because the computer running SonicFlow is low on memory. Please record again")
 
 
 def is_wispr_usable(text: str, regions: list[tuple[float, float]]) -> bool:

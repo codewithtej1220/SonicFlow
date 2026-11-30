@@ -292,7 +292,7 @@ function SaidVsMeant({ sessionId, topic, raw, source, language }: {
           <p className="mt-1 text-xs text-slate-dim">
             {source === "wispr"
               ? tr("Transcribed by Wispr Flow. If its Auto cleanup wasn’t set to None, some fillers may be missing.", "यह टेक्स्ट Wispr Flow ने लिखा है। अगर उसमें Auto cleanup को None पर नहीं रखा था, तो कुछ फ़िलर छूट सकते हैं।")
-              : tr("Transcribed offline by Shruti. Punctuation comes from your pauses.", "यह टेक्स्ट Shruti ने ऑफ़लाइन लिखा है। विराम चिह्न आपके रुकने के हिसाब से लगे हैं।")}
+              : tr("Transcribed by Shruti. Punctuation comes from your pauses.", "यह टेक्स्ट Shruti ने लिखा है। विराम चिह्न आपके रुकने के हिसाब से लगे हैं।")}
           </p>
         )}
         {corrected?.source === "rules" && (

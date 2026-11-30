@@ -18,7 +18,7 @@ Then open http://localhost:3000.
 
 1. **Set up by voice.** Say "Seminar on solar energy on Friday, five minutes" (or "Friday ko mera seminar hai, solar energy pe") and the app fills in the goal, topic, length and date, then reads it back.
 2. **Practise.** The browser records your run. Live, it counts fillers and watches eye contact through the webcam.
-3. **Said vs meant.** Wispr Flow writes down what you said, with Shruti as the offline backup. Nothing is translated: if you switch to Hindi, the transcript stays in Hindi. SonicFlow corrects that transcript to show what you meant, then marks, counts and lists every filler, removed word and change. You can edit the corrected version by typing or with Wispr Flow. The gap between the two is your score to beat.
+3. **Said vs meant.** Wispr Flow writes down what you said, with Shruti as the built-in backup. Nothing is translated: if you switch to Hindi, the transcript stays in Hindi. SonicFlow corrects that transcript to show what you meant, then marks, counts and lists every filler, removed word and change. You can edit the corrected version by typing or with Wispr Flow. The gap between the two is your score to beat.
 4. **One fix.** Instead of a wall of tips, you get the single biggest thing to change, and something to say again. Choose English or Hindi before practice or on the results page; Quill's live tips and the coaching on the results page follow it.
 5. **Track progress.** Fillers per minute, pace, Hindi slips per minute and the said-vs-meant gap for every attempt, plus badges.
 
@@ -47,11 +47,11 @@ Set these once in Wispr Flow:
 1. **Settings → General → Languages:** turn Auto-detect off and choose **Hinglish**. Hindi is then written in English letters.
 2. **Style → Auto cleanup:** choose **None**. Any other level removes fillers before SonicFlow can count them.
 
-Wispr Flow needs its own app, account and internet connection, but no API key. (Wispr isn't currently offering its API, so SonicFlow uses the desktop app.)
+Each person needs the Wispr Flow desktop app on their own computer, signed in to any Wispr account, and an internet connection. Their Wispr and SonicFlow accounts don't have to match, because Wispr Flow simply types into the box. No API key is needed. On a live site, each person still uses the app on their own computer. (Wispr isn't currently offering its API, so SonicFlow uses the desktop app.)
 
-### Offline backup: Shruti
+### Built-in backup: Shruti
 
-If the Wispr Flow text is missing or clearly doesn't fit the length of the recording, or you choose Shruti, [Shruti](https://huggingface.co/udgamlabs/Shruti-ONNX) transcribes the recording on your computer with no internet or key. It's a small Apache-2.0 model for Hindi, English and Hinglish that writes Hindi in Devanagari and English in Latin letters. It runs in a separate process, so the app stays responsive while the model loads.
+If the Wispr Flow text is missing or clearly doesn't fit the length of the recording, or you choose Shruti, [Shruti](https://huggingface.co/udgamlabs/Shruti-ONNX) transcribes the recording on the computer running SonicFlow. No key, extra app or account is needed. If you run SonicFlow yourself, this works offline; on a live site, the recording is uploaded to that site's server. It's a small Apache-2.0 model for Hindi, English and Hinglish that writes Hindi in Devanagari and English in Latin letters. It runs in a separate process, so the app stays responsive while the model loads.
 
 Good to know:
 
@@ -65,7 +65,7 @@ Good to know:
 
 | Part | With no keys | With `OPENAI_API_KEY` |
 | --- | --- | --- |
-| Transcription | Wispr Flow desktop app, or Shruti offline (CPU) | Same |
+| Transcription | Wispr Flow desktop app, or built-in Shruti (CPU) | Same |
 | Setup parsing | Rules (English and Hindi words for numbers and days) | Same |
 | Fillers, pace, structure, badges | Rules | Same |
 | One fix | Templates picked from your numbers | Same, plus an AI coaching pass on the full report |
@@ -79,7 +79,7 @@ Without a key the API reports `"OPENAI_API_KEY not set: using basic mode"` so th
 
 ```
 Browser (Next.js)                         Backend (FastAPI)
- - mic + webcam recording                  - Wispr Flow text, or Shruti (offline)
+ - mic + webcam recording                  - Wispr Flow text, or built-in Shruti
  - live filler count, eye contact  ──────▶ - fillers, Hindi slips (bridges), pace
  - Wispr Flow types into text boxes        - said vs meant (difflib)
                                            - one fix, badges, progress

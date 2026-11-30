@@ -10,8 +10,8 @@ export type Transcriber = "wispr" | "shruti";
 export function TranscriberChoice({ value, onChange, language }: { value: Transcriber; onChange: (value: Transcriber) => void; language: CoachLanguage }) {
   const tr = (en: string, hi: string) => (language === "hi" ? hi : en);
   const options: { id: Transcriber; title: string; text: string }[] = [
-    { id: "wispr", title: tr("Wispr Flow (recommended)", "Wispr Flow (बेहतर विकल्प)"), text: tr("Needs the Wispr Flow app and internet. Shruti takes over if its text is missing or clearly incomplete.", "इसके लिए Wispr Flow ऐप और इंटरनेट चाहिए। टेक्स्ट न मिले या साफ़ तौर पर अधूरा हो, तो Shruti काम करेगा।") },
-    { id: "shruti", title: tr("Shruti (offline)", "Shruti (ऑफ़लाइन)"), text: tr("Runs inside SonicFlow. Nothing to set up.", "SonicFlow के अंदर चलता है। कोई सेटिंग नहीं चाहिए।") },
+    { id: "wispr", title: tr("Wispr Flow (recommended)", "Wispr Flow (बेहतर विकल्प)"), text: tr("Works with the Wispr Flow desktop app on this computer. You need internet and to be signed in to any Wispr account. It doesn’t have to match your SonicFlow account. Shruti takes over if its text is missing or clearly incomplete.", "यह इस कंप्यूटर पर मौजूद Wispr Flow डेस्कटॉप ऐप के साथ काम करता है। इसके लिए इंटरनेट चाहिए और ऐप में किसी भी Wispr अकाउंट से साइन इन होना ज़रूरी है। Wispr और SonicFlow के अकाउंट अलग हो सकते हैं। टेक्स्ट न मिले या साफ़ तौर पर अधूरा हो, तो Shruti काम करेगा।") },
+    { id: "shruti", title: tr("Shruti (built in)", "Shruti (SonicFlow में शामिल)"), text: tr("No extra app or account needed. SonicFlow transcribes your recording when you finish.", "किसी और ऐप या अकाउंट की ज़रूरत नहीं। अभ्यास पूरा होने पर SonicFlow आपकी रिकॉर्डिंग को टेक्स्ट में बदलता है।") },
   ];
   return (
     <fieldset lang={language}>
@@ -26,6 +26,7 @@ export function TranscriberChoice({ value, onChange, language }: { value: Transc
       </div>
       {value === "wispr" && (
         <div className="mt-3 text-xs leading-relaxed text-slate">
+          <p className="mb-3 text-sm font-semibold text-paper">{tr("Don’t have Wispr Flow? Use Shruti.", "Wispr Flow नहीं है? Shruti चुनें।")}</p>
           <p className="font-semibold text-paper">{tr("Set this once in Wispr Flow:", "Wispr Flow में एक बार यह सेट करें:")}</p>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             <li>{tr("In Settings → General → Languages, turn Auto-detect off and choose Hinglish. This writes Hindi in English letters.", "Settings → General → Languages में Auto-detect बंद करें और Hinglish चुनें। इससे हिंदी के शब्द अंग्रेज़ी अक्षरों में लिखे जाते हैं।")}</li>
