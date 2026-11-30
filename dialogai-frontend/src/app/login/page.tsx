@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Waveform } from "@/components/waveform";
+import { AccountLayout } from "@/components/sonicflow/account-layout";
 
 // useSearchParams needs a Suspense boundary, or the production build fails to prerender this page.
 export default function LoginPage() {
@@ -60,11 +60,11 @@ function LoginForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-ink px-6">
-      <Card className="w-full max-w-sm">
+    <AccountLayout>
+      <Card className="w-full sm:p-3">
         <CardHeader>
-          <Waveform bars={14} className="mb-2 h-6" />
-          <CardTitle>Welcome back</CardTitle>
+          <p className="sf-kicker mb-2">Your practice space</p>
+          <CardTitle className="text-4xl">Welcome back</CardTitle>
           <CardDescription>Log in to pick up where you left off.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -113,6 +113,6 @@ function LoginForm() {
           </p>
         </CardContent>
       </Card>
-    </main>
+    </AccountLayout>
   );
 }

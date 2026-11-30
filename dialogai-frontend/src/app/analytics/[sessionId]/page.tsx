@@ -4,8 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Download, RotateCcw } from "lucide-react";
+import { Download } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/protected-route";
+import { useAuth } from "@/components/auth/auth-provider";
+import { PracticeAgain, ResultCoach } from "@/components/sonicflow/result-coach";
+import { readJournal, type PracticeContext } from "@/lib/practice";
 import { DashboardNav } from "@/components/dashboard/nav";
 import { ScoreRow } from "@/components/analytics/score-gauge";
 import { SpeechStatsChart } from "@/components/analytics/speech-stats-chart";
@@ -21,7 +24,7 @@ import { TranscriptViewer } from "@/components/analytics/transcript-viewer";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
 import { analyticsApi } from "@/lib/api";
-import { getScenario } from "@/lib/scenarios";
+import { earnedScenarioXp, getScenario } from "@/lib/scenarios";
 import type { SessionAnalytics, SessionDetails } from "@/lib/types";
 
 const POLL_INTERVAL_MS = 3000;
@@ -31,6 +34,13 @@ const fade = (delay = 0) => ({ initial: { opacity: 0, y: 12 }, animate: { opacit
 
 export default function SessionAnalyticsPage() {
   const { sessionId } = useParams<{ sessionId: string }>();
+  const { user } = useAuth();
+  const userId = user?.id;
+  const [context, setContext] = useState<PracticeContext>();
+
+  useEffect(() => {
+    if (userId) setContext(readJournal(userId).sessions[sessionId]);
+  }, [userId, sessionId]);
   const [data, setData] = useState<SessionAnalytics | null>(null);
   const [details, setDetails] = useState<SessionDetails | null>(null);
   const [history, setHistory] = useState<SessionAnalytics[]>([]);
@@ -58,7 +68,7 @@ export default function SessionAnalyticsPage() {
   }, [sessionId]);
 
   useEffect(() => {
-    if (!sessionId) return;
+    if (!sessionId || !userId) return;
     let timer = 0;
     let stopped = false;
     const run = async () => {
@@ -74,7 +84,7 @@ export default function SessionAnalyticsPage() {
     };
     run();
     return () => { stopped = true; window.clearTimeout(timer); };
-  }, [sessionId, load]);
+  }, [sessionId, load, userId]);
 
   const seek = useCallback((t: number) => player.current?.seek(t), []);
   const ins = details?.insights ?? null;
@@ -84,15 +94,15 @@ export default function SessionAnalyticsPage() {
 
   return (
     <ProtectedRoute>
-      <div className="min-h-screen bg-ink">
+      <div className="min-h-screen">
         <DashboardNav />
 
-        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="sf-shell py-8 lg:py-12">
           {/* Header */}
           <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="font-data text-xs uppercase tracking-widest text-signal">{data?.scenario_name ?? "Session"}</p>
-              <h1 className="mt-1 font-display text-3xl text-paper">Session analytics</h1>
+              <h1 className="sf-section-title mt-2 max-w-3xl break-words">{context?.goal?.topic ?? "Your practice results."}</h1>
               <p className="mt-1 text-sm text-slate-dim">
                 {data?.started_at ? new Date(data.started_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : `${sessionId.slice(0, 8)}…`}
                 {data?.duration_seconds ? ` · ${Math.floor(data.duration_seconds / 60)}m ${data.duration_seconds % 60}s` : ""}
@@ -101,11 +111,7 @@ export default function SessionAnalyticsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" asChild><Link href="/dashboard">← Dashboard</Link></Button>
               <Button variant="outline" size="sm" asChild><Link href="/analytics">History</Link></Button>
-              {data?.scenario_type && (
-                <Button variant="secondary" size="sm" asChild>
-                  <Link href={`/dashboard?scenario=${data.scenario_type}`}><RotateCcw className="h-3.5 w-3.5" /> Practise again</Link>
-                </Button>
-              )}
+              {data?.scenario_type && userId && <PracticeAgain userId={userId} scenario={data.scenario_type} context={context} />}
               {status === "ready" && (
                 <>
                   <Button variant="secondary" size="sm" onClick={() => analyticsApi.downloadCSV(sessionId)}><Download className="h-3.5 w-3.5" /> CSV</Button>
@@ -137,6 +143,13 @@ export default function SessionAnalyticsPage() {
 
           {status === "ready" && data?.score && (
             <div className="flex flex-col gap-6">
+              <ResultCoach sessionId={sessionId} userId={userId} context={context}
+                raw={ins?.transcript.map((segment) => segment.text).join(" ") ?? ""}
+                fillers={ins?.speech.fillers_per_minute} pace={data.score.words_per_minute}
+                xp={earnedScenarioXp(data.scenario_type, data.analysis_status)} />
+              <details className="sf-panel p-4 sm:p-6">
+              <summary className="cursor-pointer font-display text-3xl">See session details</summary>
+              <div className="mt-5 flex flex-col gap-6">
               <motion.div {...fade()}>
                 <Card>
                   <CardHeader><CardTitle>Scores</CardTitle></CardHeader>
@@ -251,6 +264,8 @@ export default function SessionAnalyticsPage() {
                   </Card>
                 </motion.div>
               )}
+              </div>
+              </details>
             </div>
           )}
         </div>

@@ -43,18 +43,18 @@ export function SpeechBreakdown({ insights }: { insights: SessionInsights }) {
           <div className="h-48 w-full">
             <ResponsiveContainer>
               <ComposedChart data={chartData} margin={{ top: 8, right: 8, bottom: 0, left: -18 }}>
-                <CartesianGrid stroke="#262d3a" vertical={false} />
-                <ReferenceArea y1={lo} y2={hi} fill="#54d6c4" fillOpacity={0.08} stroke="none" />
-                <XAxis dataKey="label" tick={{ fill: "#5b6275", fontSize: 10 }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: "#5b6275", fontSize: 10 }} axisLine={false} tickLine={false} domain={[0, (max: number) => Math.max(200, Math.ceil(max / 20) * 20)]} />
+                <CartesianGrid stroke="var(--color-ink-line)" vertical={false} />
+                <ReferenceArea y1={lo} y2={hi} fill="var(--color-pulse)" fillOpacity={0.08} stroke="none" />
+                <XAxis dataKey="label" tick={{ fill: "var(--color-slate-dim)", fontSize: 10 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fill: "var(--color-slate-dim)", fontSize: 10 }} axisLine={false} tickLine={false} domain={[0, (max: number) => Math.max(200, Math.ceil(max / 20) * 20)]} />
                 <Tooltip
-                  cursor={{ stroke: "#8b93a6", strokeDasharray: "3 3" }}
-                  contentStyle={{ background: "#11151b", border: "1px solid #262d3a", borderRadius: 8, fontSize: 12 }}
-                  labelStyle={{ color: "#8b93a6" }}
+                  cursor={{ stroke: "var(--color-slate)", strokeDasharray: "3 3" }}
+                  contentStyle={{ background: "var(--color-ink-raised)", color: "var(--color-paper)", border: "1px solid var(--color-ink-line)", borderRadius: 8, fontSize: 12 }}
+                  labelStyle={{ color: "var(--color-slate)" }}
                   formatter={(v, name) => [name === "wpm" ? `${v} wpm` : `${v}`, name === "wpm" ? "Pace" : "Fillers"]}
                 />
-                <Area type="monotone" dataKey="wpm" stroke="none" fill="#ff9f4a" fillOpacity={0.08} />
-                <Line type="monotone" dataKey="wpm" stroke="#ff9f4a" strokeWidth={2} dot={{ r: 3, fill: "#ff9f4a", stroke: "#181d26", strokeWidth: 2 }} activeDot={{ r: 5 }} />
+                <Area type="monotone" dataKey="wpm" stroke="none" fill="var(--color-signal)" fillOpacity={0.08} />
+                <Line type="monotone" dataKey="wpm" stroke="var(--color-signal)" strokeWidth={2} dot={{ r: 3, fill: "var(--color-signal)", stroke: "var(--color-ink-raised)", strokeWidth: 2 }} activeDot={{ r: 5 }} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>

@@ -80,7 +80,7 @@ export function EngagementOverlay({
             style={{
               width: `${attentionPct}%`,
               backgroundColor:
-                attentionPct >= 70 ? "#54d6c4" : attentionPct >= 45 ? "#ff9f4a" : "#ff6b6b",
+                attentionPct >= 70 ? "var(--color-pulse)" : attentionPct >= 45 ? "#ff9f4a" : "#ff6b6b",
             }}
           />
         </div>

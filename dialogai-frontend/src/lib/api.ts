@@ -180,7 +180,7 @@ export const analyticsApi = {
     // Trigger browser download by creating a temporary anchor
     const a = document.createElement("a");
     a.href = `${API_URL}/reports/${sessionId}/pdf`;
-    a.download = `dialogai-report-${sessionId.slice(0,8)}.pdf`;
+    a.download = `sonicflow-report-${sessionId.slice(0,8)}.pdf`;
     // Add auth via a fetch-then-blob approach (anchors can't set headers)
     fetch(`${API_URL}/reports/${sessionId}/pdf`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -206,7 +206,7 @@ export const analyticsApi = {
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `dialogai-report-${sessionId.slice(0,8)}.csv`;
+        a.download = `sonicflow-report-${sessionId.slice(0,8)}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -251,4 +251,49 @@ export const adminApi = {
     request<void>(`/admin/users/${userId}/deactivate`, { method: "POST" }),
   activateUser: (userId: string) =>
     request<void>(`/admin/users/${userId}/activate`, { method: "POST" }),
+};
+
+export interface ParsedSetup {
+  scenario_type: ScenarioType | null;
+  topic: string | null;
+  minutes: number | null;
+  date: string | null;
+}
+
+export type PracticeBadge = "filler_fighter" | "steady_pace" | "eye_contact_ace" | "comeback";
+
+export interface PracticeAttempt {
+  n: number;
+  session_id: string;
+  date: string | null;
+  finished_at?: string | null;
+  fillers_per_min: number | null;
+  wpm: number | null;
+  gap_percent: number | null;
+  badges: PracticeBadge[];
+}
+
+export interface CoachFeedback {
+  analysed: boolean;
+  fix_text: string | null;
+  try_sentence: string | null;
+  language: string;
+  badges: PracticeBadge[];
+  structure?: Record<string, boolean | null>;
+  bridges?: { original: string; english: string | null }[];
+}
+
+export interface TranscriptComparison {
+  gap_percent: number;
+  raw_words: number;
+  saved: boolean;
+  changes: { raw: string; clean: string }[];
+}
+
+export const coachApi = {
+  parseSetup: (text: string) => request<ParsedSetup>("/setup/parse", { method: "POST", body: { text }, auth: false }),
+  compare: (id: string, clean_text: string, topic?: string, raw_text?: string) =>
+    request<TranscriptComparison>(`/coach/said-vs-meant/${id}`, { method: "POST", body: { clean_text, topic, raw_text } }),
+  progress: () => request<{ attempts: PracticeAttempt[] }>("/coach/progress"),
+  feedback: (id: string, lang: "en" | "hi" = "en") => request<CoachFeedback>(`/coach/feedback/${id}?lang=${lang}`),
 };

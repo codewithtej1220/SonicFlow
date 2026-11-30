@@ -2,71 +2,41 @@
 
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
+import { ChartNoAxesColumnIncreasing, House, LogOut, Shield, Target } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Wordmark } from "@/components/sonicflow/identity";
+import { ThemeToggle } from "@/components/sonicflow/theme-toggle";
 
-const NAV_LINKS = [
-  { href: "/dashboard", label: "Practice" },
-  { href: "/analytics", label: "History" },
+const navigation = [
+  { href: "/dashboard", label: "Practice", icon: House },
+  { href: "/goals", label: "Goals", icon: Target },
+  { href: "/analytics", label: "Progress", icon: ChartNoAxesColumnIncreasing },
 ];
 
 export function DashboardNav() {
   const { user, logout } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-
-  async function handleLogout() {
-    await logout();
-    router.push("/");
-  }
+  const links = user?.role === "admin"
+    ? [...navigation, { href: "/admin", label: "Admin", icon: Shield }]
+    : navigation;
 
   return (
-    <nav className="border-b border-ink-line">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-6">
-          <Link href="/dashboard" className="font-display text-xl italic text-paper">
-            DialogAI
-          </Link>
-          <div className="hidden sm:flex items-center gap-1">
-            {NAV_LINKS.map((link) => {
-              const active = pathname === link.href || pathname.startsWith(link.href + "/");
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
-                    active
-                      ? "bg-ink-raised text-paper"
-                      : "text-slate hover:text-paper"
-                  }`}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-            {user?.role === "admin" && (
-              <Link
-                href="/admin"
-                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${
-                  pathname.startsWith("/admin")
-                    ? "bg-ink-raised text-paper"
-                    : "text-slate hover:text-paper"
-                }`}
-              >
-                Admin
-              </Link>
-            )}
-          </div>
+    <header className="sf-nav sticky top-0 z-30 border-b border-ink-line">
+      <nav className="sf-shell grid min-h-[68px] grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 py-3 sm:grid-cols-[1fr_auto_1fr]" aria-label="Practice navigation">
+        <Wordmark href="/dashboard" />
+        <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:row-start-auto">
+          {links.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className="sf-chip" aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}>
+              <Icon size={15} aria-hidden /> {label}
+            </Link>
+          ))}
         </div>
-        <div className="flex items-center gap-4">
-          {user?.role === "admin" && <Badge variant="signal">Admin</Badge>}
-          <span className="hidden text-sm text-slate sm:block">{user?.full_name}</span>
-          <Button variant="outline" size="sm" onClick={handleLogout}>
-            Log out
-          </Button>
+        <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 sm:col-start-3">
+          <ThemeToggle />
+          <button type="button" className="grid size-10 place-items-center rounded-full border border-ink-line hover:bg-ink-raised" title="Log out" aria-label="Log out" onClick={async () => { await logout(); router.push("/"); }}><LogOut size={16} /></button>
         </div>
-      </div>
-    </nav>
+      </nav>
+    </header>
   );
 }

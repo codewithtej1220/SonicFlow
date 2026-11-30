@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Waveform } from "@/components/waveform";
+import { AccountLayout } from "@/components/sonicflow/account-layout";
 
 // useSearchParams needs a Suspense boundary, or the production build fails to prerender this page.
 export default function RegisterPage() {
@@ -85,11 +85,11 @@ function RegisterForm() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-ink px-6">
-      <Card className="w-full max-w-sm">
+    <AccountLayout>
+      <Card className="w-full sm:p-3">
         <CardHeader>
-          <Waveform bars={14} className="mb-2 h-6" color="pulse" />
-          <CardTitle>Create your account</CardTitle>
+          <p className="sf-kicker mb-2">Your practice space</p>
+          <CardTitle className="text-4xl">Create your account</CardTitle>
           <CardDescription>Start practicing in under a minute.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -150,6 +150,6 @@ function RegisterForm() {
           </p>
         </CardContent>
       </Card>
-    </main>
+    </AccountLayout>
   );
 }
