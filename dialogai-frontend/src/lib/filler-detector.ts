@@ -34,7 +34,7 @@ const YOU_KNOW_OBJECTS = new Set([
   "them", "it", "this", "these", "those", "the", "a", "an", "my", "your", "his", "their", "our",
   "someone", "somebody", "anything", "something", "everything", "nothing", "me", "us", "each", "which",
 ]);
-const YOU_KNOW_REAL_PREV = new Set(["do", "did", "don't", "didn't", "if", "as", "would", "you'd", "will", "to"]);
+const YOU_KNOW_REAL_PREV = new Set(["do", "did", "don't", "didn't", "if", "as", "would", "you'd", "will", "to", "let"]);
 const KIND_DETERMINERS = new Set([
   "what", "this", "that", "these", "those", "a", "an", "the", "any", "every", "some", "which", "one",
   "same", "different", "new", "other", "right", "wrong", "my", "your", "our", "their", "his", "her",
@@ -62,11 +62,12 @@ const HEDGES: string[][] = [
   ["i'm", "not", "sure"], ["i", "am", "not", "sure"], ["i", "don't", "know"], ["i", "feel", "like"],
   ["i", "guess"], ["i", "suppose"], ["i", "think"], ["maybe"], ["perhaps"], ["probably"], ["possibly"],
 ];
-// Indian English / Hinglish (mirrors _INDIAN_PHRASES, _MATLAB*, _TAG_NA in fillers.py).
+// Indian English / Hinglish (mirrors _INDIAN_PHRASES, _TO_SAY_REAL_PREV, _MATLAB*, _TAG_NA in fillers.py).
 const INDIAN: string[][] = [
   ["what", "to", "say"], ["how", "to", "say"], ["what", "do", "you", "call", "it"],
   ["kya", "bolun"], ["kya", "kahun"], ["kya", "bolte", "hain"], ["kya", "kehte", "hain"],
 ];
+const TO_SAY_REAL_PREV = new Set(["know", "knew", "decide", "learn", "tell", "told", "me", "you", "him", "her", "them", "us", "about", "on"]);
 const MATLAB = new Set(["matlab", "मतलब"]);
 const MATLAB_REAL_PREV = new Set(["iska", "uska", "is", "ka", "kya", "mera", "tumhara", "aapka", "ye", "yeh"]);
 const MATLAB_REAL_NEXT = new Set(["hai", "kya", "tha", "hota", "nahi"]);
@@ -132,7 +133,8 @@ export function detectDisfluencies(text: string): Disfluency[] {
     }
 
     for (const phrase of INDIAN) {
-      if (match(i, phrase)) { add(i, phrase.length, "verbal"); i += phrase.length; continue outer; }
+      const realUse = phrase[1] === "to" && !clauseStart(i) && TO_SAY_REAL_PREV.has(at(i - 1));
+      if (match(i, phrase) && !realUse) { add(i, phrase.length, "verbal"); i += phrase.length; continue outer; }
     }
     if (MATLAB.has(core) && !MATLAB_REAL_PREV.has(at(i - 1)) && !MATLAB_REAL_NEXT.has(at(i + 1))) {
       add(i, 1, "verbal"); i++; continue;
@@ -175,7 +177,10 @@ export function detectDisfluencies(text: string): Disfluency[] {
         CLAUSE_STARTERS.has(prev) ||
         /^\d/.test(nxt) ||
         (BE_VERBS.has(prev) && (PRONOUNS.has(nxt) || t.comma));
-      if (isFiller && !LIKE_REAL_PREV.has(prev)) { add(i, 1, "verbal"); i++; continue; }
+      // "I, um, like cricket": the word before the "um" decides.
+      let k = i - 1;
+      while (k > 0 && !t.comma && VOCAL_RE.test(at(k)) && !toks[k - 1].end) k--;
+      if (isFiller && !LIKE_REAL_PREV.has(at(k))) { add(i, 1, "verbal"); i++; continue; }
     }
 
     if (ALWAYS_VERBAL.has(core)) { add(i, 1, "verbal"); i++; continue; }

@@ -7,9 +7,10 @@ import { AccountQuill } from "@/components/sonicflow/account-quill";
 import { QuillStage } from "@/components/sonicflow/identity";
 import { badgeDetails } from "@/components/sonicflow/rewards";
 import { Button } from "@/components/ui/button";
-import { coachApi, type CoachFeedback, type TranscriptComparison } from "@/lib/api";
+import { coachApi, type CoachFeedback, type CorrectedTranscript, type TranscriptComparison } from "@/lib/api";
 import { readJournal, startPractice, type PracticeContext } from "@/lib/practice";
 import type { ScenarioType } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export function PracticeAgain({ userId, scenario, context, label = "Practise again" }: { userId: string; scenario: ScenarioType; context?: PracticeContext; label?: string }) {
   const router = useRouter();
@@ -163,21 +164,90 @@ export function ResultCoach({ sessionId, userId, context, raw, fillers, pace, xp
   );
 }
 
+type ChangeKind = TranscriptComparison["parts"][number]["kind"];
+
+const changeStyles: Partial<Record<ChangeKind, { label: string; className: string }>> = {
+  filler: { label: "Filler", className: "rounded bg-flag/15 px-0.5 text-flag" },
+  removed: { label: "Removed", className: "rounded bg-slate/15 px-0.5 text-slate line-through" },
+  changed: { label: "Changed", className: "rounded bg-signal/15 px-0.5 text-signal" },
+  added: { label: "Added", className: "rounded bg-pulse/15 px-0.5 text-pulse" },
+  punctuation: { label: "Capitals or punctuation", className: "underline decoration-dotted underline-offset-4" },
+};
+
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const countWords = (texts: string[]) => texts.join(" ").split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length;
+
+const countLabels: Partial<Record<ChangeKind, (parts: TranscriptComparison["parts"]) => string>> = {
+  filler: (parts) => plural(parts.length, "filler"),
+  removed: (parts) => `${plural(countWords(parts.map((part) => part.said)), "word")} removed`,
+  changed: (parts) => plural(parts.length, "wording change"),
+  added: (parts) => `${plural(countWords(parts.map((part) => part.meant)), "word")} added`,
+  punctuation: (parts) => plural(parts.length, "capital or punctuation change"),
+};
+
+function ChangeRow({ part }: { part: TranscriptComparison["parts"][number] }) {
+  const said = part.said.trim();
+  const meant = part.meant.trim();
+  return (
+    <li className="grid gap-x-3 gap-y-0.5 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
+      <span className="text-xs text-slate">{changeStyles[part.kind]?.label}</span>
+      <span className="min-w-0 break-words">
+        {part.kind === "filler" && said === meant ? <>{said} <span className="text-slate">(left in)</span></>
+          : !meant ? <>{said} <span className="text-slate">(removed)</span></>
+          : !said ? meant
+          : <>{said} <span aria-hidden>→</span><span className="sr-only">became</span> {meant}</>}
+      </span>
+    </li>
+  );
+}
+
+function MarkedText({ parts, side }: { parts: TranscriptComparison["parts"]; side: "said" | "meant" }) {
+  return (
+    <p className="max-h-80 min-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-ink-line bg-ink p-3 text-sm leading-relaxed" tabIndex={0} aria-label={side === "said" ? "What you said, with changes marked" : "What you meant, with changes marked"}>
+      {parts.map((part, index) => {
+        const text = part[side];
+        // A filler is only marked where it was said.
+        const style = side === "meant" && part.kind === "filler" ? undefined : changeStyles[part.kind];
+        if (!text || !style) return <span key={index}>{text}</span>;
+        const words = text.trimEnd();
+        const Tag = side === "meant" ? "ins" : part.meant ? "mark" : "del";
+        return <span key={index}><Tag title={style.label} className={cn("bg-transparent text-inherit no-underline", style.className)}><span className="sr-only">{style.label}: </span>{words}</Tag>{text.slice(words.length)}</span>;
+      })}
+    </p>
+  );
+}
+
 function SaidVsMeant({ sessionId, topic, raw }: { sessionId: string; topic?: string; raw: string }) {
+  const [opened, setOpened] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [corrected, setCorrected] = useState<CorrectedTranscript>();
+  const [loadFailed, setLoadFailed] = useState(false);
   const [clean, setClean] = useState("");
-  const [excerpt, setExcerpt] = useState("");
   const [result, setResult] = useState<TranscriptComparison>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  // Corrected only once the section is opened, so an AI call is never made for nothing.
+  useEffect(() => {
+    if (!opened) return;
+    let active = true;
+    setLoadFailed(false);
+    setCorrected(undefined);
+    setResult(undefined);
+    setError("");
+    coachApi.corrected(sessionId)
+      .then((data) => { if (active) { setCorrected(data); setClean(data.text); } })
+      .catch(() => { if (active) setLoadFailed(true); });
+    return () => { active = false; };
+  }, [opened, attempt, sessionId]);
 
   async function compare(event: React.FormEvent) {
     event.preventDefault();
     if (!clean.trim() || busy) return;
     setError("");
-    setResult(undefined);
     setBusy(true);
     try {
-      const comparison = await coachApi.compare(sessionId, clean.trim(), topic, excerpt.trim() || undefined);
+      const comparison = await coachApi.compare(sessionId, clean.trim(), topic);
       if (!comparison.raw_words) setError("There are no spoken words to compare.");
       else setResult(comparison);
     } catch {
@@ -187,26 +257,51 @@ function SaidVsMeant({ sessionId, topic, raw }: { sessionId: string; topic?: str
     }
   }
 
+  const loading = opened && !corrected && !loadFailed;
+  const changes = result?.parts.filter((part) => part.kind !== "same") ?? [];
+  const kinds = (Object.keys(changeStyles) as ChangeKind[]).filter((kind) => changes.some((part) => part.kind === kind));
+
   return (
-    <details className="sf-panel p-5 sm:p-6 lg:col-span-2">
+    <details className="sf-panel p-5 sm:p-6 lg:col-span-2" onToggle={(event) => { if (event.currentTarget.open) setOpened(true); }}>
       <summary className="cursor-pointer font-display text-2xl">Compare what you said and meant</summary>
       <form onSubmit={compare} className="mt-4">
-        <p className="text-sm text-slate">Dictate a clean version into the text box with Wispr Flow, paste it, or type it. To compare a single sentence, enter the matching words from the recording.</p>
+        <p className="text-sm text-slate">The first box is your recording, word for word. The second is the same talk, corrected for you. Select Compare to see every change. To adjust the corrected version first, type in the box or use Wispr Flow.</p>
+        {corrected?.source === "rules" && (
+          <p className="mt-1 text-xs text-slate-dim">
+            {corrected.keys.llm ? "AI correction isn’t available right now" : "OPENAI_API_KEY not set"}, so only fillers, repeats, a/an, capitals and basic punctuation are corrected. Misheard words and other grammar may still need fixing.
+          </p>
+        )}
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div><p className="mb-2 text-sm font-semibold">From the recording</p><p className="max-h-32 overflow-auto rounded-xl border border-ink-line bg-ink p-3 text-sm text-slate">{raw}</p></div>
-          <label className="grid content-start gap-2 text-sm font-semibold">What you meant
-            <textarea className="sf-field min-h-32 resize-y font-normal" value={clean} maxLength={20000} onChange={(event) => { setClean(event.target.value); setResult(undefined); }} disabled={busy} required />
-          </label>
+          <div className="min-w-0"><h3 className="mb-2 text-sm font-semibold">What you said</h3>
+            {result ? <MarkedText parts={result.parts} side="said" /> : <p className="max-h-80 min-h-48 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-ink-line bg-ink p-3 text-sm leading-relaxed text-slate" tabIndex={0} aria-label="What you said">{raw}</p>}
+          </div>
+          <div className="min-w-0"><h3 className="mb-2 text-sm font-semibold" id="what-you-meant">What you meant</h3>
+            {result ? <MarkedText parts={result.parts} side="meant" /> : (
+              <textarea className="sf-field min-h-48 w-full resize-y text-sm leading-relaxed" aria-labelledby="what-you-meant" rows={8} value={clean} maxLength={100000} placeholder={loading ? "Correcting your words…" : ""} onChange={(event) => setClean(event.target.value)} disabled={busy || loading} required />
+            )}
+          </div>
         </div>
-        <label className="mt-3 grid gap-2 text-sm">Matching excerpt from the recording (optional)
-          <input className="sf-field" value={excerpt} maxLength={20000} onChange={(event) => { setExcerpt(event.target.value); setResult(undefined); }} disabled={busy} />
-        </label>
-        <Button className="mt-4" type="submit" disabled={busy || !clean.trim()}>{busy ? "Comparing…" : "Compare transcripts"}</Button>
+        {loadFailed && <div className="mt-3 flex flex-wrap items-center gap-3"><p className="text-sm text-flag" role="alert">The corrected version couldn’t load.</p><Button variant="outline" size="sm" type="button" onClick={() => setAttempt((count) => count + 1)} disabled={busy}>Try again</Button></div>}
+        <div className="mt-4" role="status">
+          {result && <>
+            <p className="font-semibold">{result.gap_percent}% of your spoken words were removed or changed{result.saved ? " · saved to progress" : ""}</p>
+            {kinds.length > 0
+              ? <ul className="mt-2 flex flex-wrap gap-3 text-xs" aria-label="Number of each change">{kinds.map((kind) => <li key={kind}><span className={cn(changeStyles[kind]?.className, kind === "removed" && "no-underline")}>{countLabels[kind]?.(changes.filter((part) => part.kind === kind))}</span></li>)}</ul>
+              : <p className="mt-1 text-sm text-slate">No changes between the two.</p>}
+          </>}
+        </div>
+        {changes.length > 0 && (
+          <div className="mt-4">
+            <h3 className="mb-2 text-sm font-semibold" id="change-list">Every change, in order</h3>
+            <ol className="max-h-80 divide-y divide-ink-line overflow-auto rounded-xl border border-ink-line bg-ink px-3 text-sm" tabIndex={0} aria-labelledby="change-list">
+              {changes.map((part, index) => <ChangeRow key={index} part={part} />)}
+            </ol>
+          </div>
+        )}
+        {result
+          ? <Button key="edit" className="mt-4" variant="outline" type="button" onClick={() => setResult(undefined)}>Edit what you meant</Button>
+          : <Button key="compare" className="mt-4" type="submit" disabled={busy || loading || !clean.trim()}>{busy ? "Comparing…" : "Compare"}</Button>}
         {error && <p className="mt-3 text-sm text-flag" role="alert">{error}</p>}
-        {result && <div className="mt-4 rounded-xl border border-ink-line p-4" role="status">
-          <p className="font-semibold">{result.gap_percent}% transcript gap{result.saved ? " · saved to progress" : ""}</p>
-          {result.changes.length > 0 && <ul className="mt-2 grid gap-1 text-sm">{result.changes.map((change, index) => <li key={index}><del className="text-flag">{change.raw || "—"}</del> <span aria-hidden>→</span> <span className="text-pulse">{change.clean || "—"}</span></li>)}</ul>}
-        </div>}
       </form>
     </details>
   );

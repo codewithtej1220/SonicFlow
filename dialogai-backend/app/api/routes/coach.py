@@ -2,7 +2,8 @@
 Coaching endpoints added for the Round 2 prototype.
 
   POST /setup/parse                    voice setup sentence -> practice settings (real)
-  POST /coach/said-vs-meant/{id}       Whisper raw vs Wispr Flow clean; saves the gap and topic
+  GET  /coach/corrected/{id}           what you meant: the session's transcript, corrected
+  POST /coach/said-vs-meant/{id}       said vs meant, every change marked; saves the gap and topic
   GET  /coach/feedback/{id}?lang=en    one fix, try sentence, structure, bridges, unclear words, badges
   GET  /coach/progress?topic=          per-attempt fillers/min, pace and gap
 
@@ -20,6 +21,7 @@ from app.config import settings
 from app.core.deps import get_current_user
 from app.database import get_db
 from app.intelligence.nlp.coach_card import badges, one_fix, structure
+from app.intelligence.nlp.corrector import correct
 from app.intelligence.nlp.setup_parser import parse_setup
 from app.intelligence.speech.said_vs_meant import compare
 from app.models.insight import SessionInsight
@@ -36,9 +38,9 @@ class SetupIn(BaseModel):
 
 
 class SaidVsMeantIn(BaseModel):
-    clean_text: str = Field(max_length=20000)
-    # Optional: compare against this instead of the session's stored transcript
-    # (used by the fallback where key sentences are re-dictated after the run).
+    # Filled in from the transcript, so it must fit the longest talk.
+    clean_text: str = Field(max_length=100000)
+    # Optional: compare against this instead of the session's stored transcript.
     raw_text: str | None = Field(default=None, max_length=20000)
     # The practice topic (from /setup/parse), so progress can be grouped by it.
     topic: str | None = Field(default=None, max_length=200)
@@ -54,6 +56,22 @@ def parse_setup_sentence(payload: SetupIn) -> dict:
     return asdict(parse_setup(payload.text))
 
 
+def _transcript(session_id: uuid.UUID, db: Session) -> str:
+    rows = db.query(Transcript).filter(Transcript.session_id == session_id).order_by(Transcript.sequence).all()
+    return " ".join(r.text for r in rows)
+
+
+@coach_router.get("/corrected/{session_id}")
+def corrected(
+    session_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    session = _get_owned_session(session_id, current_user, db)
+    text, source = correct(_transcript(session.id, db))
+    return {"text": text, "source": source, "keys": _key_status()}
+
+
 @coach_router.post("/said-vs-meant/{session_id}")
 def said_vs_meant(
     session_id: uuid.UUID,
@@ -62,12 +80,12 @@ def said_vs_meant(
     db: Session = Depends(get_db),
 ) -> dict:
     session = _get_owned_session(session_id, current_user, db)
-    raw = payload.raw_text
-    if raw is None:
-        rows = db.query(Transcript).filter(Transcript.session_id == session.id).order_by(Transcript.sequence).all()
-        raw = " ".join(r.text for r in rows)
-    result = asdict(compare(raw, payload.clean_text))
+    raw = payload.raw_text if payload.raw_text is not None else _transcript(session.id, db)
     insight = _insight(session.id, db)
+    unclear = []
+    if insight is not None and payload.raw_text is None:   # positions only fit the stored transcript
+        unclear = ((insight.data or {}).get("speech") or {}).get("unclear_words") or []
+    result = asdict(compare(raw, payload.clean_text, {u["position"] for u in unclear}))
     if insight is not None:   # not analysed yet: nothing to attach the gap to
         coach = {**(insight.data or {}).get("coach", {}), "gap_percent": result["gap_percent"]}
         if payload.topic:

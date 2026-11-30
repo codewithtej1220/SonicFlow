@@ -1,6 +1,11 @@
+import json
 from datetime import date
+from types import SimpleNamespace
+
+import pytest
 
 from app.intelligence.nlp.setup_parser import parse_setup
+from app.intelligence.nlp.corrector import correct, correct_with_rules
 from app.intelligence.speech.said_vs_meant import compare
 
 SATURDAY = date(2026, 11, 28)
@@ -54,10 +59,91 @@ def test_said_vs_meant_counts_dropped_fillers():
     r = compare(raw, clean)
     assert r.raw_words == 8 and r.clean_words == 4
     assert r.gap_percent == 50.0
-    assert [c.raw for c in r.changes] == ["so basically the", "um"]
-    assert all(c.clean == "" for c in r.changes)
+    assert [(p.kind, p.said) for p in r.parts if not p.meant] == [
+        ("filler", "So "), ("filler", "basically "), ("removed", "the "), ("filler", "um ")]
 
 
 def test_said_vs_meant_identical_and_empty():
     assert compare("Hello everyone", "Hello everyone.").gap_percent == 0.0
     assert compare("", "anything").gap_percent == 0.0
+
+
+def test_said_vs_meant_marks_every_kind_of_change():
+    raw = "a car for wheels and, uh, ...a steering thing. but it’s fast"
+    clean = "A car has four wheels and a steering. But it's really fast."
+    r = compare(raw, clean)
+    assert "".join(p.said for p in r.parts) == raw and "".join(p.meant for p in r.parts) == clean
+    marked = {(p.kind, p.said.strip(), p.meant.strip()) for p in r.parts if p.kind != "same"}
+    assert {("changed", "for", "has four"), ("filler", "uh, ...", ""), ("removed", "thing.", ""),
+            ("added", "", "really"), ("punctuation", "a", "A")} <= marked
+    # Fillers stay marked when they are left in, and capitals and punctuation never count.
+    kept = compare("Um, hello", "um hello.")
+    assert kept.gap_percent == 0.0 and [p.kind for p in kept.parts] == ["filler", "punctuation"]
+
+
+def test_each_filler_is_counted_once_and_unclear_words_never_are():
+    def fillers(raw, clean, unclear=frozenset()):
+        return [p.said.strip() for p in compare(raw, clean, unclear).parts if p.kind == "filler"]
+
+    raw = "um, uh, you know, basically solar"
+    assert fillers(raw, "Solar") == ["um,", "uh,", "you know,", "basically"]
+    assert fillers(raw, raw) == ["um,", "uh,", "you know,", "basically"]   # left in: still said
+    # Words 0 ("um") and 4 ("basically") were unclear: a quiet "um" is still a filler.
+    assert fillers(raw, "Solar", {0, 4}) == ["um,", "uh,", "you know,"]
+
+
+def test_words_after_a_filler_are_removed_not_changed():
+    parts = compare("we saw um dogs outside", "we bought outside").parts
+    assert [(p.kind, p.said.strip(), p.meant.strip()) for p in parts if p.kind != "same"] == [
+        ("changed", "saw", "bought"), ("filler", "um", ""), ("removed", "dogs", "")]
+
+
+@pytest.mark.parametrize("said, meant", [
+    ("gets you there and, uh, ...a wheel. but slow, you know cars are fun",
+     "Gets you there and a wheel. But slow, cars are fun."),
+    ("I, I think the um the car is fast", "I think the car is fast."),
+    ("I want to, I want to go home", "I want to go home."),
+    ("It is probably a apple or an bike", "It is probably an apple or a bike."),   # "probably" is meaning, not filler
+    ("Great! um, thanks. Um.", "Great! Thanks."),
+    ("मतलब, मैं जाता हूं", "मैं जाता हूं।"),
+    ("um, uh.", ""),
+])
+def test_rules_correct_speech(said, meant):
+    assert correct_with_rules(said) == meant
+
+
+@pytest.mark.parametrize("text", [
+    "I don't know what to say about it.",
+    "I will let you know tomorrow.",
+    "I use .NET at 5 p.m. on weekdays, e.g. for apps.",
+    "Call 98 76 98 76 now.",
+    "It was very very good... and a one-time thing.",
+    "iPhone sales grew.",
+])
+def test_rules_leave_correct_speech_alone(text):
+    assert correct_with_rules(text) == text
+
+
+def test_like_after_um_keeps_the_verb():
+    assert correct_with_rules("I, um, like solar energy.") == "I like solar energy."
+    assert correct_with_rules("It was, um, like, hard.") == "It was hard."
+
+
+def test_correct_uses_ai_with_a_key_and_rules_when_it_fails(monkeypatch):
+    import openai
+
+    from app.config import settings
+
+    def fake_openai(content):
+        def create(**_):
+            if content is None:
+                raise RuntimeError("offline")
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+        return lambda **_: SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+
+    monkeypatch.setattr(settings, "OPENAI_API_KEY", "test")
+    monkeypatch.setattr(openai, "OpenAI", fake_openai(json.dumps({"text": " It has four wheels. "})))
+    assert correct("um it has for wheels") == ("It has four wheels.", "ai")
+    for bad in (None, "{}", "not json", '{"text": ""}'):
+        monkeypatch.setattr(openai, "OpenAI", fake_openai(bad))
+        assert correct("um it has for wheels") == ("It has for wheels.", "rules")

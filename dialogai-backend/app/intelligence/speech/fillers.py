@@ -46,7 +46,7 @@ _YOU_KNOW_OBJECTS = {
     "my", "your", "his", "their", "our", "someone", "somebody", "anything",
     "something", "everything", "nothing", "me", "us", "each", "which",
 }
-_YOU_KNOW_REAL_PREV = {"do", "did", "don't", "didn't", "if", "as", "would", "you'd", "will", "to"}
+_YOU_KNOW_REAL_PREV = {"do", "did", "don't", "didn't", "if", "as", "would", "you'd", "will", "to", "let"}
 
 # "kind of" / "sort of" are nouns after a determiner: "what kind of tool".
 _KIND_DETERMINERS = {
@@ -90,6 +90,8 @@ _INDIAN_PHRASES: list[tuple[str, ...]] = [
     ("what", "to", "say"), ("how", "to", "say"), ("what", "do", "you", "call", "it"),
     ("kya", "bolun"), ("kya", "kahun"), ("kya", "bolte", "hain"), ("kya", "kehte", "hain"),
 ]
+# "I don't know what to say" / "tell me how to say it" use the words for real.
+_TO_SAY_REAL_PREV = {"know", "knew", "decide", "learn", "tell", "told", "me", "you", "him", "her", "them", "us", "about", "on"}
 _MATLAB = {"matlab", "मतलब"}
 # "iska matlab hai" / "matlab kya hai" use matlab as the real word "meaning".
 _MATLAB_REAL_PREV = {"iska", "uska", "is", "ka", "kya", "mera", "tumhara", "aapka", "ye", "yeh"}
@@ -214,7 +216,9 @@ def detect_disfluencies(text: str, word_times: dict[int, float] | None = None) -
 
         # --- Indian English / Hinglish ---
         for phrase in _INDIAN_PHRASES:
-            if _match(toks, i, phrase):
+            if _match(toks, i, phrase) and not (
+                phrase[1:] == ("to", "say") and not _clause_start(toks, i) and toks[i - 1].core in _TO_SAY_REAL_PREV
+            ):
                 add(i, len(phrase), "verbal")
                 i += len(phrase)
                 hit = True
@@ -288,7 +292,11 @@ def detect_disfluencies(text: str, word_times: dict[int, float] | None = None) -
                 or (nxt[:1].isdigit())
                 or (prev in _BE_VERBS and (nxt in _PRONOUNS or t.comma_after))
             )
-            if is_filler and prev not in _LIKE_REAL_PREV:
+            # "I, um, like cricket": the word before the "um" decides.
+            k = i - 1
+            while k > 0 and not t.comma_after and _VOCAL_RE.match(toks[k].core) and not toks[k - 1].sentence_end:
+                k -= 1
+            if is_filler and (i == 0 or toks[k].core not in _LIKE_REAL_PREV):
                 add(i, 1, "verbal")
                 i += 1
                 continue

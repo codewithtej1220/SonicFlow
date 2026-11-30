@@ -109,6 +109,40 @@ def test_feedback_and_progress_after_analysis(monkeypatch):
     assert solar[0]["finished_at"].endswith("+00:00")
 
 
+def test_corrected_transcript_then_compare(monkeypatch):
+    import uuid
+
+    from app.models.transcript import SpeakerType, Transcript
+
+    client = _client(monkeypatch)
+    headers = _login(client)
+    sid = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()["id"]
+    db = database_module.SessionLocal()
+    for n, text in enumerate(["Um, solar is cheap.", "it is, you know, clean."]):
+        db.add(Transcript(session_id=uuid.UUID(sid), speaker=SpeakerType.USER, sequence=n, text=text,
+                          start_offset_seconds=n, end_offset_seconds=n + 1))
+    db.commit()
+    db.close()
+
+    assert client.get(f"/coach/corrected/{sid}").status_code in (401, 403)
+    r = client.get(f"/coach/corrected/{sid}", headers=headers).json()
+    assert (r["text"], r["source"], r["keys"]["llm"]) == ("Solar is cheap. It is clean.", "rules", False)
+
+    parts = client.post(f"/coach/said-vs-meant/{sid}", json={"clean_text": r["text"]}, headers=headers).json()["parts"]
+    assert "".join(p["said"] for p in parts) == "Um, solar is cheap. it is, you know, clean."
+    assert [p["said"].strip() for p in parts if p["kind"] == "filler"] == ["Um,", "you know,"]
+
+    # Once analysed, words Whisper wasn't sure about aren't counted ("you" is word 6).
+    _add_insight(sid, _speech(2.0, 140, unclear_words=[{"word": "you", "position": 6, "timestamp": 1.0, "probability": 0.4}]))
+    parts = client.post(f"/coach/said-vs-meant/{sid}", json={"clean_text": r["text"]}, headers=headers).json()["parts"]
+    assert [p["said"].strip() for p in parts if p["kind"] == "filler"] == ["Um,"]
+
+    client.post("/auth/register", json={"email": "b@example.com", "full_name": "Ravi", "password": "s3cret-pass"})
+    tokens = client.post("/auth/login", json={"email": "b@example.com", "password": "s3cret-pass"}).json()
+    other = client.get(f"/coach/corrected/{sid}", headers={"Authorization": f"Bearer {tokens['access_token']}"})
+    assert other.status_code in (403, 404)   # someone else's recording
+
+
 def test_session_times_say_they_are_utc(monkeypatch):
     from datetime import datetime, timezone
 

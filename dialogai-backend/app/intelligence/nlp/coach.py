@@ -81,6 +81,31 @@ def _sentence_start_times(sentences: list[str], word_times: dict[int, float]) ->
     return out
 
 
+def drop_words(words: list[str], drop: set[int]) -> str:
+    """Join `words` without those at `drop`, tidying the punctuation left behind."""
+    kept: list[str] = []
+    for i, w in enumerate(words):
+        if i in drop:
+            # Keep sentence-ending punctuation that was attached to a dropped word.
+            tail = re.search(r"[.!?]+[\"')\]]*$", w)
+            if tail and kept:
+                # A dropped tag ("…, right?") made it a question; the statement isn't one.
+                end = "." if "?" in tail.group(0) else tail.group(0)
+                kept[-1] = kept[-1].rstrip(",;:") + end
+            elif w.endswith(",") and kept and kept[-1].endswith(","):
+                # "It was, like, hard" -> "It was hard": drop the comma pair.
+                kept[-1] = kept[-1][:-1]
+            continue
+        kept.append(w)
+
+    text = " ".join(kept)
+    # Only punctuation standing alone is tidied, so ".NET" and ".5" keep their space.
+    text = re.sub(r"\s+([,.!?;:])(?=\s|$)", r"\1", text)
+    text = re.sub(r"([,;:])\s*([,;:.!?])(?=\s|$)", r"\2", text)
+    text = re.sub(r"^[,;:\s]+", "", text)
+    return re.sub(r"\s{2,}", " ", text).strip()
+
+
 def improve_sentence(sentence: str) -> tuple[str, list[str]]:
     """Return (improved sentence, list of change descriptions)."""
     words = sentence.split()
@@ -101,26 +126,7 @@ def improve_sentence(sentence: str) -> tuple[str, list[str]]:
             drop.update(range(h.position, h.position + n))
             hedges.append(h.word)
 
-    kept: list[str] = []
-    for i, w in enumerate(words):
-        if i in drop:
-            # Keep sentence-ending punctuation that was attached to a dropped word.
-            tail = re.search(r"[.!?]+[\"')\]]*$", w)
-            if tail and kept:
-                # A dropped tag ("…, right?") made it a question; the statement isn't one.
-                end = "." if "?" in tail.group(0) else tail.group(0)
-                kept[-1] = kept[-1].rstrip(",;:") + end
-            elif w.endswith(",") and kept and kept[-1].endswith(","):
-                # "It was, like, hard" -> "It was hard": drop the comma pair.
-                kept[-1] = kept[-1][:-1]
-            continue
-        kept.append(w)
-
-    improved = " ".join(kept)
-    improved = re.sub(r"\s+([,.!?;:])", r"\1", improved)
-    improved = re.sub(r"([,;:])\s*([,;:.!?])", r"\2", improved)
-    improved = re.sub(r"^[,;:\s]+", "", improved)
-    improved = re.sub(r"\s{2,}", " ", improved).strip()
+    improved = drop_words(words, drop)
 
     changes: list[str] = []
     if fillers:

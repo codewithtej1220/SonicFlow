@@ -18,7 +18,7 @@ Then open http://localhost:3000.
 
 1. **Set up by voice.** Say "Seminar on solar energy on Friday, five minutes" (or "Friday ko mera seminar hai, solar energy pe") and the app fills in the goal, topic, length and date, then reads it back.
 2. **Practise.** The browser records your run. Live, it counts fillers and watches eye contact through the webcam.
-3. **Said vs meant.** Whisper writes down exactly what you said, every "um" kept. Wispr Flow gives the clean version of what you meant. The gap between the two is your score to beat.
+3. **Said vs meant.** Whisper writes down what you said, fillers included. SonicFlow corrects that transcript to show what you meant, then marks, counts and lists every filler, removed word and change. You can edit the corrected version by typing or with Wispr Flow. The gap between the two is your score to beat.
 4. **One fix.** Instead of a wall of tips, you get the single biggest thing to change, in English or Hindi, and a sentence to say again.
 5. **Track progress.** Fillers per minute, pace and the said-vs-meant gap for every attempt, plus badges.
 
@@ -37,10 +37,10 @@ Then open http://localhost:3000.
 
 ## How Wispr Flow Is Used
 
-Wispr Flow is desktop dictation that types clean text into whatever box is focused. SonicFlow uses it as the "what you meant" half:
+Wispr Flow is desktop dictation that types clean text into whatever box is focused. SonicFlow uses it in two places:
 
 - **Setup:** dictate the setup sentence with Wispr Flow into the setup box.
-- **Said vs meant:** after a run, dictate your key points with Wispr Flow into the "What you meant" box. The backend compares that with Whisper's raw transcript and returns the gap and every change.
+- **Said vs meant:** after a run, the "What you meant" box already holds a corrected version of your talk. Use Wispr Flow to change or re-say any part of it, then compare it with what you said.
 
 Wispr Flow needs no API key, so this works out of the box.
 
@@ -52,6 +52,7 @@ Wispr Flow needs no API key, so this works out of the box.
 | Setup parsing | Rules (English and Hindi words for numbers and days) | Same |
 | Fillers, pace, structure, badges | Rules | Same |
 | One fix | Templates picked from your numbers | Same, plus an AI coaching pass on the full report |
+| "What you meant" text | Fillers, repeats, a/an, capitals and basic punctuation corrected by rules | Adds wider grammar, misheard words and Hindi parts in English |
 | Bridges (Hindi slips) | Detected, with English word hints | Adds a full English sentence |
 | Data | SQLite in a Docker volume | Same |
 
@@ -71,7 +72,8 @@ Browser (Next.js)                         Backend (FastAPI)
 Key backend code:
 
 - `dialogai-backend/app/intelligence/nlp/setup_parser.py`: voice setup sentence to fields
-- `dialogai-backend/app/intelligence/speech/said_vs_meant.py`: raw vs clean comparison
+- `dialogai-backend/app/intelligence/speech/said_vs_meant.py`: marks every change between said and meant
+- `dialogai-backend/app/intelligence/nlp/corrector.py`: corrects the transcript (rules, or AI with a key)
 - `dialogai-backend/app/intelligence/speech/fillers.py`: context-aware filler detection
 - `dialogai-backend/app/intelligence/speech/bridges.py`: Hindi and Hinglish detection
 - `dialogai-backend/app/intelligence/nlp/coach_card.py`: one fix, structure and badges
@@ -82,7 +84,8 @@ Key backend code:
 | Endpoint | What it returns |
 | --- | --- |
 | `POST /setup/parse` | Goal, topic, minutes, date and a read-back line from one sentence (no login) |
-| `POST /coach/said-vs-meant/{session_id}` | Gap percent and changes; saves the gap and topic on the session |
+| `GET /coach/corrected/{session_id}` | The session's transcript, corrected, and whether rules or AI did it |
+| `POST /coach/said-vs-meant/{session_id}` | Gap percent and both texts with every change marked; saves the gap and topic on the session |
 | `GET /coach/feedback/{session_id}?lang=en\|hi` | One fix, a sentence to try, structure, bridges, unclear words, badges |
 | `GET /coach/progress?topic=` | Fillers per minute, pace and gap for each attempt |
 

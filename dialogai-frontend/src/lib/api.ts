@@ -288,13 +288,21 @@ export interface TranscriptComparison {
   gap_percent: number;
   raw_words: number;
   saved: boolean;
-  changes: { raw: string; clean: string }[];
+  /** Joining every `said` (or every `meant`) gives the full text back. */
+  parts: { kind: "same" | "filler" | "removed" | "changed" | "added" | "punctuation"; said: string; meant: string }[];
+}
+
+export interface CorrectedTranscript {
+  text: string;
+  source: "ai" | "rules";
+  keys: CoachFeedback["keys"];
 }
 
 export const coachApi = {
   parseSetup: (text: string) => request<ParsedSetup>("/setup/parse", { method: "POST", body: { text }, auth: false }),
-  compare: (id: string, clean_text: string, topic?: string, raw_text?: string) =>
-    request<TranscriptComparison>(`/coach/said-vs-meant/${id}`, { method: "POST", body: { clean_text, topic, raw_text } }),
+  corrected: (id: string) => request<CorrectedTranscript>(`/coach/corrected/${id}`),
+  compare: (id: string, clean_text: string, topic?: string) =>
+    request<TranscriptComparison>(`/coach/said-vs-meant/${id}`, { method: "POST", body: { clean_text, topic } }),
   progress: () => request<{ attempts: PracticeAttempt[] }>("/coach/progress"),
   feedback: (id: string, lang: "en" | "hi" = "en") => request<CoachFeedback>(`/coach/feedback/${id}?lang=${lang}`),
 };
