@@ -10,7 +10,6 @@ Feedback and progress read the analysed session's insight JSON, so they need no 
 """
 import uuid
 from dataclasses import asdict
-from datetime import timezone
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -142,8 +141,6 @@ def progress(
             continue
         speech = data.get("speech") or {}
         finished_at = session.ended_at or session.created_at
-        if finished_at is not None and finished_at.tzinfo is None:
-            finished_at = finished_at.replace(tzinfo=timezone.utc)
         attempts.append({
             "n": len(attempts) + 1,
             "session_id": str(session.id),
