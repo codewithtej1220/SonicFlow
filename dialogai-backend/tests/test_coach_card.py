@@ -50,3 +50,8 @@ def test_badges():
     assert badges(_data(fpm=5.0, wpm=170, eye=0.5)) == []
     assert "comeback" in badges(_data(fpm=4.0), previous=_data(fpm=8.0))
     assert "comeback" not in badges(_data(fpm=7.0), previous=_data(fpm=8.0))
+
+
+def test_counts_read_naturally():
+    once = one_fix(_data(bridges=[{"original": "Ye sasta hai.", "english": None}]))
+    assert once["fix_text"] == "You switched to Hindi once. Practise those lines in English."
