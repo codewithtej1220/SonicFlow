@@ -280,7 +280,8 @@ export interface CoachFeedback {
   language: string;
   badges: PracticeBadge[];
   structure?: Record<string, boolean | null>;
-  bridges?: { original: string; english: string | null }[];
+  bridges?: { original: string; english: string | null; hints: Record<string, string> }[];
+  keys: { llm: boolean; message: string | null };
 }
 
 export interface TranscriptComparison {
