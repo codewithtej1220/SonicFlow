@@ -13,8 +13,9 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt || pip install -r requirements.txt || pip install -r requirements.txt
 
 # Download Shruti's Hindi and English model (about 32 MB, Apache-2.0) at build
-# time, pinned to one revision, so transcription works offline.
-RUN python -c "from huggingface_hub import snapshot_download as d; d('udgamlabs/Shruti-ONNX', revision='77a3b4cdb7e3c80e7ba4dc814853c8474788df97', allow_patterns=['hi/onnx/*', 'LICENSE', 'NOTICE'], local_dir='/models/shruti')"
+# time, pinned to one revision, so transcription works offline. If the download
+# fails, the build carries on and the model downloads on first use instead.
+RUN python -c "from huggingface_hub import snapshot_download as d; d('udgamlabs/Shruti-ONNX', revision='77a3b4cdb7e3c80e7ba4dc814853c8474788df97', allow_patterns=['hi/onnx/*', 'LICENSE', 'NOTICE'], local_dir='/models/shruti')" || rm -rf /models/shruti
 
 COPY . .
 RUN mkdir -p /app/data /app/videos

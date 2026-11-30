@@ -5,8 +5,9 @@ Run locally with:  uvicorn app.main:app --reload
 """
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from app.api.routes import api_router
 from app.api.routes.feedback import fail_interrupted_analyses
@@ -39,6 +40,12 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+
+
+@app.get("/", include_in_schema=False)
+def open_app(request: Request) -> RedirectResponse:
+    """This port is only the API, so send anyone who opens it to the app, on the same host."""
+    return RedirectResponse(str(request.url.replace(port=3000, path="/", query="")))
 
 
 @app.get("/health", tags=["health"])

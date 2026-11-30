@@ -188,6 +188,12 @@ def test_session_times_say_they_are_utc(monkeypatch):
         assert abs((datetime.now(timezone.utc) - parsed).total_seconds()) < 60
 
 
+def test_opening_the_api_port_goes_to_the_app(monkeypatch):
+    client = _client(monkeypatch)
+    r = client.get("http://192.168.1.5:8000/?x=1", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "http://192.168.1.5:3000/"
+
+
 def test_setup_uses_the_students_date(monkeypatch):
     client = _client(monkeypatch)
     r = client.post("/setup/parse", json={"text": "Interview tomorrow", "today": "2026-12-31"})

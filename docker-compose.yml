@@ -1,10 +1,21 @@
 # One command: docker compose up --build
 # Then open http://localhost:3000. No API keys are needed.
 services:
+  frontend:
+    build:
+      context: ./dialogai-frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    # Doesn't wait for the API to be ready, so the main screen always opens.
+    depends_on:
+      - backend
+
   backend:
     build: ./dialogai-backend
     ports:
-      - "8000:8000"
+      - "8000:8000"   # API only; opening it in a browser goes to the app on 3000
     environment:
       DATABASE_URL: sqlite:////app/data/local.db
       # Optional: signs logins. When empty, the app makes a private key and keeps it in backend-data.
@@ -19,17 +30,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
-
-  frontend:
-    build:
-      context: ./dialogai-frontend
-      args:
-        NEXT_PUBLIC_API_URL: http://localhost:8000
-    ports:
-      - "3000:3000"
-    depends_on:
-      backend:
-        condition: service_healthy
+      start_period: 120s
 
 volumes:
   backend-data:
