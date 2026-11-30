@@ -1,8 +1,8 @@
-# DialogAI: Project Context for Round 2
+# SonicFlow: Project Context for Round 2
 
-Everything a teammate (or their AI coding assistant) needs to build any part of DialogAI for the Wispr Flow hackathon, Round 2.
+Everything a teammate (or their AI coding assistant) needs to build any part of SonicFlow for the Wispr Flow hackathon, Round 2.
 
-**How to use this doc:** give it to Claude or Codex at the start of a session ("Read this project context first"), or save it in the repo root. It covers the hackathon rules, the product, what already exists in the code, what to build, the rules and numbers, and how the pieces fit together. When the code and this doc disagree, trust the code and update the doc.
+**How to use this doc:** give it to your AI assistant at the start of a session ("Read this project context first"), or save it in the repo root. It covers the hackathon rules, the product, what already exists in the code, what to build, the rules and numbers, and how the pieces fit together. When the code and this doc disagree, trust the code and update the doc.
 
 ---
 
@@ -37,7 +37,7 @@ Everything a teammate (or their AI coding assistant) needs to build any part of 
 ## 2. The product
 
 ### One-liner
-DialogAI is a speaking friend for presentations: it talks to you in your own language and helps students, and anyone trying to speak up, deliver a seminar, interview answer or YouTube video clearly and confidently.
+SonicFlow is a speaking friend for presentations: it talks to you in your own language and helps students, and anyone trying to speak up, deliver a seminar, interview answer or YouTube video clearly and confidently.
 
 ### Problem (from our Round 1 idea)
 Indian students know their topic but lose it when they present. In a seminar or project review they freeze, rush, fill every pause with "basically... actually... so...", and stall mid-sentence while translating from Hindi, Tamil or Telugu into English. Marks, confidence and first impressions depend on how they speak. Practising alone doesn't help: you can't hear yourself.
@@ -128,11 +128,11 @@ The project lives in one folder with two apps. **Neither folder is a git reposit
 
 ```
 comm_hub/
-  dialogai-backend/    FastAPI + Python 3.10 (.venv inside; no requirements.txt yet)
-  dialogai-frontend/   Next.js 15, React 19, TypeScript, Tailwind 4
+  sonicflow-backend/    FastAPI + Python 3.10 (.venv inside; no requirements.txt yet)
+  sonicflow-frontend/   Next.js 15, React 19, TypeScript, Tailwind 4
 ```
 
-### 5.1 Backend (`dialogai-backend`)
+### 5.1 Backend (`sonicflow-backend`)
 
 **Run:** `uvicorn app.main:app --reload` (port 8000). API docs at `/docs` when DEBUG is true. Health check: `GET /health`.
 
@@ -156,7 +156,6 @@ comm_hub/
 | POST /sessions/create; POST /sessions/{id}/start; POST /sessions/{id}/end; GET /sessions/{id}; GET /sessions | Session lifecycle |
 | POST /feedback/upload/{session_id} | Upload audio (and optional video) after a run; analysis runs in a background task, returns 202 |
 | GET /feedback/video/{session_id} | Recorded video |
-| WS /feedback/live/{session_id} | Live feedback stream (token check is a TODO) |
 | GET /analytics/session/{id}; GET /analytics/session/{id}/details; GET /analytics/history | Scores, insights, history |
 | POST /cv/engagement; POST /cv/events; GET /cv/... summary | Body-language samples and live coach events from the browser |
 | GET /reports/{session_id}/pdf; GET /reports/{session_id}/csv | Reports |
@@ -188,7 +187,7 @@ comm_hub/
 
 **Tests:** `tests/` has pytest suites for the coaching pipeline, clarity, reporting, scenarios and the speech analyser. Run `pytest` from the backend folder.
 
-### 5.2 Frontend (`dialogai-frontend`)
+### 5.2 Frontend (`sonicflow-frontend`)
 
 **Run:** `npm install`, then `npm run dev` (port 3000). Needs `NEXT_PUBLIC_API_URL` (defaults to `http://localhost:8000`; example in `.env.local.example`).
 
@@ -241,7 +240,7 @@ See section 9.
 ### 6.4 Repo, Docker, README and deployment
 - **Docker (required):** a `Dockerfile` for the backend (Python 3.10, ffmpeg, requirements, Whisper model pre-downloaded at build time so first start needs no download), a `Dockerfile` for the frontend (multi-stage `next build` then `next start`; `NEXT_PUBLIC_API_URL` as a build argument), and a root `docker-compose.yml` with both services, a volume for the SQLite file, and no required environment variables. Test `docker compose up` on a clean machine.
 - **"Key not set":** any feature that would use an optional key shows a clear "key not set, using basic mode" message instead of failing.
-- **Our own code:** make the first commit "Baseline: DialogAI code from before the hackathon", then commit all hackathon work in small, dated commits, and list in the README which features are new. This keeps the 300-line rule transparent.
+- **Our own code:** make the first commit "Baseline: code from before the hackathon", then commit all hackathon work in small, dated commits, and list in the README which features are new. This keeps the 300-line rule transparent.
 - One public GitHub repo containing both apps; `.gitignore` for `.venv`, `node_modules`, `.next`, `local.db`, `videos/`, `.env*` (keep `.env.local.example`).
 - README: what it is, a 30-second GIF or screenshots, setup in under 10 minutes for both apps, "runs with no keys", optional keys and what they improve, Wispr Flow note.
 - Fresh-clone test on another laptop before submitting.

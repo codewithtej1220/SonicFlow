@@ -173,6 +173,6 @@ def save_upload_to_temp(audio_bytes: bytes, suffix: str = ".wav") -> Path:
     Caller is responsible for cleanup (or use as a context manager target).
     """
     import tempfile
-    tmp = Path(tempfile.gettempdir()) / f"dialogai_{uuid.uuid4().hex}{suffix}"
+    tmp = Path(tempfile.gettempdir()) / f"sonicflow_{uuid.uuid4().hex}{suffix}"
     tmp.write_bytes(audio_bytes)
     return tmp

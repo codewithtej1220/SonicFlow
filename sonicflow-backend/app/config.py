@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # --- App ---
-    APP_NAME: str = "DialogAI"
+    APP_NAME: str = "SonicFlow"
     ENVIRONMENT: str = "development"  # development | staging | production
     DEBUG: bool = True
 

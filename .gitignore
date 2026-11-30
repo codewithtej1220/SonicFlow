@@ -18,8 +18,8 @@ venv/
 # Local data: database and session recordings never leave the machine
 *.db
 jwt_secret
-dialogai-backend/videos/
-dialogai-backend/data/
+sonicflow-backend/videos/
+sonicflow-backend/data/
 
 # OS and editor files
 .DS_Store

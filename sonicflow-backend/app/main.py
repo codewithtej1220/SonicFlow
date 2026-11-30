@@ -1,5 +1,5 @@
 """
-DialogAI backend entrypoint.
+SonicFlow backend entrypoint.
 
 Run locally with:  uvicorn app.main:app --reload
 """

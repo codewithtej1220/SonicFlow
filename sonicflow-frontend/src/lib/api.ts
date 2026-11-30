@@ -8,8 +8,8 @@ import type {
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-const ACCESS_TOKEN_KEY = "dialogai_access_token";
-const REFRESH_TOKEN_KEY = "dialogai_refresh_token";
+const ACCESS_TOKEN_KEY = "sonicflow_access_token";
+const REFRESH_TOKEN_KEY = "sonicflow_refresh_token";
 
 // Tokens live in localStorage rather than httpOnly cookies for this phase.
 // That's simpler to wire up end-to-end but means they're readable by any JS

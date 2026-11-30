@@ -3,7 +3,7 @@
 services:
   frontend:
     build:
-      context: ./dialogai-frontend
+      context: ./sonicflow-frontend
       args:
         NEXT_PUBLIC_API_URL: http://localhost:8000
     ports:
@@ -13,7 +13,7 @@ services:
       - backend
 
   backend:
-    build: ./dialogai-backend
+    build: ./sonicflow-backend
     ports:
       - "8000:8000"   # API only; opening it in a browser goes to the app on 3000
     environment:

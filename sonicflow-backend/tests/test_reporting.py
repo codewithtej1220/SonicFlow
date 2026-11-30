@@ -75,7 +75,6 @@ class TestPDFGenerator:
         result = self._build()
         assert b"SonicFlow Session Report" in result
         assert b"/Author (SonicFlow)" in result
-        assert b"DialogAI" not in result
 
     def test_empty_feedback_still_builds(self):
         result = self._build(feedback_events=[])

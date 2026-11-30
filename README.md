@@ -1,7 +1,5 @@
 # SonicFlow
 
-**Codebase name**: DialogAI
-
 A voice-first speaking coach for students in India practising seminars, presentations, interviews and YouTube intros. English first, Hindi supported.
 
 ## Quick Start
@@ -88,15 +86,15 @@ Browser (Next.js)                         Backend (FastAPI)
 
 Key backend code:
 
-- `dialogai-backend/app/intelligence/nlp/setup_parser.py`: voice setup sentence to fields
-- `dialogai-backend/app/intelligence/speech/transcriber.py`: Wispr Flow text first, then Shruti
-- `dialogai-backend/app/intelligence/speech/audio.py`: finds speech and pauses, used for timing
-- `dialogai-backend/app/intelligence/speech/said_vs_meant.py`: marks every change between said and meant
-- `dialogai-backend/app/intelligence/nlp/corrector.py`: corrects the transcript (rules, or AI with a key)
-- `dialogai-backend/app/intelligence/speech/fillers.py`: context-aware filler detection
-- `dialogai-backend/app/intelligence/speech/bridges.py`: Hindi and Hinglish detection
-- `dialogai-backend/app/intelligence/nlp/coach_card.py`: one fix, structure and badges
-- `dialogai-backend/app/api/routes/coach.py`: the coach endpoints below
+- `sonicflow-backend/app/intelligence/nlp/setup_parser.py`: voice setup sentence to fields
+- `sonicflow-backend/app/intelligence/speech/transcriber.py`: Wispr Flow text first, then Shruti
+- `sonicflow-backend/app/intelligence/speech/audio.py`: finds speech and pauses, used for timing
+- `sonicflow-backend/app/intelligence/speech/said_vs_meant.py`: marks every change between said and meant
+- `sonicflow-backend/app/intelligence/nlp/corrector.py`: corrects the transcript (rules, or AI with a key)
+- `sonicflow-backend/app/intelligence/speech/fillers.py`: context-aware filler detection
+- `sonicflow-backend/app/intelligence/speech/bridges.py`: Hindi and Hinglish detection
+- `sonicflow-backend/app/intelligence/nlp/coach_card.py`: one fix, structure and badges
+- `sonicflow-backend/app/api/routes/coach.py`: the coach endpoints below
 
 ### Coach API
 
@@ -130,4 +128,5 @@ The baseline commit (`0fd8617`) is the code from before the hackathon. Every com
 
 ## Team
 
-[Team member names placeholder]
+- Bhanuteja Amula
+- Shriya Tallapragada
