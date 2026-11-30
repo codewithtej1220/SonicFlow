@@ -142,12 +142,18 @@ export function ResultCoach({ sessionId, userId, context, raw, fillers, pace, xp
         )}
       </section>
 
-      {feedback?.bridges?.some((bridge) => bridge.english) && (
+      {!!feedback?.bridges?.length && (
         <section className="sf-panel p-5 sm:p-6 lg:col-span-2">
           <h2 className="font-display text-3xl">Try it in English</h2>
-          <p className="mt-1 text-sm text-slate">Try these lines out loud during your next run.</p>
+          <p className="mt-1 text-sm text-slate">Try these lines out loud in English during your next run.</p>
+          {!feedback.keys.llm && feedback.bridges.some((bridge) => !bridge.english) && (
+            <p className="mt-1 text-xs text-slate-dim">OPENAI_API_KEY not set, so full English versions are off. Use the word hints, where shown, to build each line yourself.</p>
+          )}
           <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-            {feedback.bridges.filter((bridge) => bridge.english).map((bridge, index) => <li key={index} className="rounded-2xl border border-ink-line bg-ink p-3 text-sm"><p className="text-slate">{bridge.original}</p><p className="mt-1">{bridge.english}</p></li>)}
+            {feedback.bridges.map((bridge, index) => {
+              const hints = Object.entries(bridge.hints).map(([word, meaning]) => `${word} → ${meaning}`).join(" · ");
+              return <li key={index} className="rounded-2xl border border-ink-line bg-ink p-3 text-sm"><p className="break-words text-slate">{bridge.original}</p>{(bridge.english || hints) && <p className="mt-1 break-words">{bridge.english ?? hints}</p>}</li>;
+            })}
           </ul>
         </section>
       )}

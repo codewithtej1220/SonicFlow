@@ -109,6 +109,24 @@ def test_feedback_and_progress_after_analysis(monkeypatch):
     assert solar[0]["finished_at"].endswith("+00:00")
 
 
+def test_session_times_say_they_are_utc(monkeypatch):
+    from datetime import datetime, timezone
+
+    client = _client(monkeypatch)
+    headers = _login(client)
+    sid = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()["id"]
+    client.post(f"/sessions/{sid}/start", headers=headers)
+    ended = client.post(f"/sessions/{sid}/end", headers=headers)
+    assert ended.status_code == 200 and ended.json()["duration_seconds"] == 0
+
+    session = client.get(f"/sessions/{sid}", headers=headers).json()
+    analytics = client.get(f"/analytics/session/{sid}", headers=headers).json()
+    for value in (session["created_at"], session["started_at"], session["ended_at"], analytics["started_at"]):
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))   # no timezone = browsers show the wrong hour
+        assert parsed.tzinfo is not None
+        assert abs((datetime.now(timezone.utc) - parsed).total_seconds()) < 60
+
+
 def test_coach_routes_require_login(monkeypatch):
     client = _client(monkeypatch)
     # FastAPI's HTTPBearer answers a missing token with 403.

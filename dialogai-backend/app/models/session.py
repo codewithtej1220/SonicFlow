@@ -2,12 +2,12 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import Enum, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from app.models.mixins import TimestampedSoftDeleteMixin
+from app.models.mixins import TimestampedSoftDeleteMixin, UtcDateTime
 
 
 class SessionStatus(str, enum.Enum):
@@ -38,8 +38,8 @@ class CommunicationSession(Base, TimestampedSoftDeleteMixin):
         nullable=False,
         index=True,
     )
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(UtcDateTime, nullable=True)
     duration_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
     video_path: Mapped[str | None] = mapped_column(String, nullable=True)  # Path to recorded video
     # pending -> processing -> done | failed. NULL = no recording was uploaded.

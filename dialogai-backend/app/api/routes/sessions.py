@@ -105,12 +105,7 @@ def end_session(
     session.ended_at = now
     session.status = SessionStatus.COMPLETED
     if session.started_at is not None:
-        # Handle both timezone-aware and naive datetimes
-        started_at = session.started_at
-        if started_at.tzinfo is None:
-            # If started_at is naive, make it UTC-aware
-            started_at = started_at.replace(tzinfo=timezone.utc)
-        session.duration_seconds = int((now - started_at).total_seconds())
+        session.duration_seconds = int((now - session.started_at).total_seconds())
     
     log.info(f"Committing session end. New status: {session.status}")
     db.commit()
