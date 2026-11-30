@@ -14,5 +14,5 @@ export function ThemeToggle() {
     setLight(!light);
   }
 
-  return <button type="button" onClick={toggle} className="grid size-10 place-items-center rounded-full border border-ink-line text-paper hover:bg-ink-raised" aria-label={light ? "Switch to dark theme" : "Switch to light theme"} title={light ? "Dark theme" : "Light theme"}>{light ? <Moon size={17} /> : <Sun size={17} />}</button>;
+  return <button type="button" data-quill-tour="theme" onClick={toggle} className="grid size-10 place-items-center rounded-full border border-ink-line text-paper hover:bg-ink-raised" aria-label={light ? "Switch to dark theme" : "Switch to light theme"} title={light ? "Dark theme" : "Light theme"}>{light ? <Moon size={17} /> : <Sun size={17} />}</button>;
 }

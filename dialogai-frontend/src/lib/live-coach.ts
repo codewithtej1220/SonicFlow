@@ -61,25 +61,25 @@ const face = (c: CoachContext) => c.body !== null && c.body.facePresent;
 export const RULES: Rule[] = [
   // ---- Framing ----
   {
-    id: "out_of_frame", category: "body_language", severity: "warning", holdMs: 2000, cooldownMs: 15000,
+    id: "out_of_frame", category: "body_language", severity: "warning", holdMs: 1500, cooldownMs: 15000,
     when: (c) => c.body !== null && !c.body.facePresent,
     title: "You're out of frame",
     message: "Move back into view so your audience can see your face.",
   },
   {
-    id: "too_close", category: "body_language", severity: "info", holdMs: 4000, cooldownMs: 45000,
+    id: "too_close", category: "body_language", severity: "info", holdMs: 2500, cooldownMs: 45000,
     when: (c) => face(c) && c.body!.distance === "too_close",
     title: "A little too close",
     message: "Sit back slightly — head and shoulders should both be visible.",
   },
   {
-    id: "too_far", category: "body_language", severity: "info", holdMs: 4000, cooldownMs: 45000,
+    id: "too_far", category: "body_language", severity: "info", holdMs: 2500, cooldownMs: 45000,
     when: (c) => face(c) && c.body!.distance === "too_far",
     title: "Move closer",
     message: "You're small in frame; expressions are hard to read from here.",
   },
   {
-    id: "off_center", category: "body_language", severity: "info", holdMs: 5000, cooldownMs: 60000,
+    id: "off_center", category: "body_language", severity: "info", holdMs: 3500, cooldownMs: 60000,
     when: (c) => face(c) && !c.body!.faceCentered,
     title: "Re-centre yourself",
     message: "Shift so your face is in the middle of the frame.",
@@ -87,25 +87,25 @@ export const RULES: Rule[] = [
 
   // ---- Eye contact & head ----
   {
-    id: "looking_away", category: "eye_contact", severity: "warning", holdMs: 3000, cooldownMs: 12000, after: 3,
+    id: "looking_away", category: "eye_contact", severity: "warning", holdMs: 1500, cooldownMs: 12000, after: 3,
     when: (c) => face(c) && !c.body!.eyeContact && c.body!.gazeAway !== "down",
     title: "Look back at the camera",
     message: (c) => `Your gaze drifted ${c.body?.gazeAway ?? "away"}. Speak to the lens as if it's a person.`,
   },
   {
-    id: "looking_down", category: "eye_contact", severity: "warning", holdMs: 3500, cooldownMs: 15000, after: 3,
+    id: "looking_down", category: "eye_contact", severity: "warning", holdMs: 2000, cooldownMs: 15000, after: 3,
     when: (c) => face(c) && c.body!.gazeAway === "down",
     title: "Eyes up",
     message: "Glance at your notes, then bring your eyes back to the camera.",
   },
   {
-    id: "head_restless", category: "head_movement", severity: "warning", holdMs: 2500, cooldownMs: 20000,
+    id: "head_restless", category: "head_movement", severity: "warning", holdMs: 1500, cooldownMs: 20000,
     when: (c) => face(c) && c.body!.headMovement > 35,
     title: "Steady your head",
     message: "Lots of head movement can read as nervous. Anchor your head; let your hands add emphasis.",
   },
   {
-    id: "head_tilt", category: "head_movement", severity: "info", holdMs: 6000, cooldownMs: 60000,
+    id: "head_tilt", category: "head_movement", severity: "info", holdMs: 3500, cooldownMs: 60000,
     when: (c) => face(c) && Math.abs(c.body!.roll) > 15,
     title: "Level your head",
     message: "Your head is tilted. A level head reads as more assured.",
@@ -125,19 +125,19 @@ export const RULES: Rule[] = [
 
   // ---- Posture & hands ----
   {
-    id: "slouching", category: "posture", severity: "warning", holdMs: 4000, cooldownMs: 30000, after: 5,
+    id: "slouching", category: "posture", severity: "warning", holdMs: 2500, cooldownMs: 30000, after: 3,
     when: (c) => c.poseAvailable && !!c.body?.bodyVisible && c.body.slouching,
     title: "Sit up tall",
     message: "You're slouching. Shoulders back, chin level — it also steadies your voice.",
   },
   {
-    id: "shoulder_tilt", category: "posture", severity: "info", holdMs: 6000, cooldownMs: 60000,
+    id: "shoulder_tilt", category: "posture", severity: "info", holdMs: 3500, cooldownMs: 60000,
     when: (c) => c.poseAvailable && !!c.body?.bodyVisible && Math.abs(c.body.shoulderTilt ?? 0) > 10,
     title: "Square your shoulders",
     message: "You're leaning to one side. Centre your weight.",
   },
   {
-    id: "arms_crossed", category: "posture", severity: "warning", holdMs: 4000, cooldownMs: 30000,
+    id: "arms_crossed", category: "posture", severity: "warning", holdMs: 2500, cooldownMs: 30000,
     when: (c) => c.poseAvailable && !!c.body?.armsCrossed,
     title: "Uncross your arms",
     message: "Crossed arms read as closed-off. Keep an open stance.",
@@ -149,7 +149,7 @@ export const RULES: Rule[] = [
     message: "Face-touching signals nerves. Rest your hands below your chin.",
   },
   {
-    id: "fidgeting", category: "gestures", severity: "warning", holdMs: 3000, cooldownMs: 25000,
+    id: "fidgeting", category: "gestures", severity: "warning", holdMs: 2000, cooldownMs: 25000,
     when: (c) => c.poseAvailable && !!c.body?.fidgeting,
     title: "Fidgeting detected",
     message: "Still your hands — rest them together when you're not gesturing.",
@@ -184,25 +184,25 @@ export const RULES: Rule[] = [
     message: "\"I think\", \"maybe\", \"kind of\"… State your key points with conviction.",
   },
   {
-    id: "too_fast", category: "speaking_pace", severity: "warning", holdMs: 6000, cooldownMs: 25000, after: 15,
+    id: "too_fast", category: "speaking_pace", severity: "warning", holdMs: 3000, cooldownMs: 25000, after: 8,
     when: (c) => c.wpm > c.wpmRange[1] + 15,
     title: "Slow down",
     message: (c) => `~${c.wpm} wpm. Aim for ${c.wpmRange[0]}–${c.wpmRange[1]}; pause after each key point.`,
   },
   {
-    id: "too_slow", category: "speaking_pace", severity: "info", holdMs: 10000, cooldownMs: 40000, after: 20,
-    when: (c) => c.wpm > 0 && c.wpm < c.wpmRange[0] - 25 && c.silenceSeconds < 3,
+    id: "too_slow", category: "speaking_pace", severity: "info", holdMs: 2500, cooldownMs: 40000, after: 8,
+    when: (c) => c.wpm > 0 && c.wpm < c.wpmRange[0] - 10 && c.silenceSeconds < 3,
     title: "Pick up the pace",
     message: (c) => `~${c.wpm} wpm. A little more energy will hold attention.`,
   },
   {
-    id: "long_silence", category: "speaking_pace", severity: "info", holdMs: 0, cooldownMs: 20000, after: 5,
-    when: (c) => c.silenceSeconds > 6,
+    id: "long_silence", category: "speaking_pace", severity: "info", holdMs: 0, cooldownMs: 20000,
+    when: (c) => c.silenceSeconds >= 4.5,
     title: "Keep going",
     message: "Lost your place? A bridge like \"Let me put it another way…\" keeps the flow.",
   },
   {
-    id: "too_quiet", category: "voice", severity: "warning", holdMs: 5000, cooldownMs: 40000, after: 5,
+    id: "too_quiet", category: "voice", severity: "warning", holdMs: 2500, cooldownMs: 40000, after: 3,
     when: (c) => c.isSpeaking && c.volume < 0.14,
     title: "Speak up",
     message: "Your voice is quiet. Project from your diaphragm or move closer to the mic.",

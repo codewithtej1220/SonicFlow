@@ -65,6 +65,7 @@ export default function LandingPage() {
             <p className="mt-4 max-w-2xl leading-relaxed text-slate">Imagine you have a college seminar coming up. This example starts with a goal in Hinglish, then shows how to try one simple sentence in English and use a tip from Quill on your next run.</p>
             <WorkflowPreview />
             <p className="mt-5 max-w-2xl text-sm leading-relaxed text-slate">Skills like organising your ideas, slowing down, and pausing between points help you communicate more clearly in English and in the language you use at home.</p>
+            <Button asChild variant="outline" className="mt-4"><Link href="/demo">Try a demo with Quill <ArrowRight size={16} /></Link></Button>
           </div>
         </section>
 

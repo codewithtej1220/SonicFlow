@@ -6,12 +6,12 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ChevronDown, LoaderCircle, Mic, Video } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
-import { Quill, QuillStage, Wordmark } from "@/components/sonicflow/identity";
+import { Wordmark } from "@/components/sonicflow/identity";
 import { readJournal, type PracticeContext } from "@/lib/practice";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { LiveWaveform } from "@/components/session/live-waveform";
 import { WebcamPanel } from "@/components/session/webcam-panel";
-import { CautionOverlay } from "@/components/session/caution-overlay";
+import { PracticeCoach } from "@/components/session/practice-coach";
 import { LiveCoachPanel } from "@/components/session/live-coach-panel";
 import { LiveTranscript } from "@/components/session/live-transcript";
 import { PromptCard } from "@/components/session/prompt-card";
@@ -219,6 +219,8 @@ function SessionPageInner() {
   const elapsed = media.elapsed;
   const timeTone = target ? (elapsed >= target ? "text-pulse" : "text-paper") : elapsed < tLo ? "text-paper" : elapsed <= tHi ? "text-pulse" : "text-signal";
   const bodyEnabled = media.hasVideo && body.status === "ready";
+  const latestCue = recording ? coach.active[0] : undefined;
+  const cue = latestCue ? coach.active.find((alert) => alert.t === latestCue.t && alert.severity === "warning") ?? latestCue : undefined;
 
   return (
     <ProtectedRoute>
@@ -256,7 +258,7 @@ function SessionPageInner() {
           </div>
         </header>
 
-        <div className="sf-shell grid flex-1 content-start items-start gap-5 py-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)] lg:py-9">
+        <div className="sf-shell grid flex-1 content-start items-start gap-5 pt-6 pb-32 sm:pb-48 lg:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)] lg:pt-9">
           <main className="flex min-w-0 flex-col gap-4">
             {phase === "setup" && (
               <SetupCard
@@ -287,7 +289,6 @@ function SessionPageInner() {
                   live={bodyEnabled ? body.live : null}
                   showGuide={phase === "preflight" || phase === "countdown"}
                 >
-                  {recording && <CautionOverlay alerts={coach.active} onDismiss={coach.dismiss} />}
                   <AnimatePresence>
                     {phase === "countdown" && (
                       <motion.div
@@ -344,15 +345,7 @@ function SessionPageInner() {
             )}
           </main>
 
-          {/* Sidebar */}
-          <aside className="min-w-0 space-y-4">
-            <QuillStage className="flex min-h-36 items-center gap-2 px-3 py-3">
-              <Quill className="w-[35%] max-w-32 shrink-0" />
-              <div className="sf-bubble min-w-0 p-3 text-sm leading-relaxed">
-                <p className="sf-handwritten text-2xl leading-none">Quill says</p>
-                <p className="mt-1">{recording ? "Take a breath. You can pause between points." : "A little practice makes the real thing easier."}</p>
-              </div>
-            </QuillStage>
+          <aside aria-label="Practice metrics" className="min-w-0">
             <div className="sf-panel">
             <div className="flex items-center justify-between gap-2 border-b border-ink-line px-5 py-3">
               <h2 className="font-display text-2xl">{phase === "preflight" || phase === "setup" ? "Ready check" : "Live metrics"}</h2>
@@ -398,6 +391,7 @@ function SessionPageInner() {
             </div>
           </aside>
         </div>
+        <PracticeCoach cue={cue} onDismiss={coach.dismiss} />
       </div>
     </ProtectedRoute>
   );

@@ -38,7 +38,7 @@ export interface LiveSpeechState {
   fillers: FillerHit[];
   hedges: FillerHit[];
   fillerBreakdown: Record<string, number>;
-  /** Rolling words-per-minute over the last 30 s (0 until enough data). */
+  /** Rolling words per minute over the last 12 s (0 until enough data). */
   wpm: number;
   start: (getElapsed: () => number) => void;
   stop: () => void;
@@ -47,7 +47,15 @@ export interface LiveSpeechState {
   read: () => { wpm: number; fillers: FillerHit[]; hedges: FillerHit[]; lastWordAt: number };
 }
 
-const WPM_WINDOW = 30;
+const WPM_WINDOW = 12;
+const WPM_REFRESH_MS = 500;
+
+function updateWordTimes(previous: number[], count: number, end: number): number[] {
+  const retained = previous.slice(0, count);
+  const added = count - retained.length;
+  const start = Math.max(retained.at(-1) ?? 0, end - Math.min(added / 2.5, 8));
+  return [...retained, ...Array.from({ length: added }, (_, i) => start + ((end - start) * (i + 1)) / added)];
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyRecognition = any;
@@ -74,6 +82,7 @@ export function useLiveSpeech(): LiveSpeechState {
   const wantRef = useRef(false);
   const getElapsedRef = useRef<() => number>(() => 0);
   const wordTimes = useRef<number[]>([]);
+  const interimWordTimes = useRef<number[]>([]);
   const fillersRef = useRef<FillerHit[]>([]);
   const hedgesRef = useRef<FillerHit[]>([]);
   const wpmRef = useRef(0);
@@ -86,18 +95,18 @@ export function useLiveSpeech(): LiveSpeechState {
     const now = getElapsedRef.current();
     const span = Math.min(WPM_WINDOW, now);
     if (span < 8) return 0;
-    const recent = wordTimes.current.filter((t) => t >= now - span).length;
+    const cutoff = now - span;
+    const recent = wordTimes.current.filter((t) => t >= cutoff).length
+      + interimWordTimes.current.filter((t) => t >= cutoff).length;
     return Math.round((recent / span) * 60);
   }, []);
 
-  const handleFinal = useCallback((text: string) => {
+  const handleFinal = useCallback((text: string, provisionalTimes: number[]) => {
     const clean = text.trim();
     if (!clean) return;
     const t = getElapsedRef.current();
     const words = clean.split(/\s+/);
-    // Spread the utterance's words back over the time it plausibly took (~2.5 words/s).
-    const spread = Math.min(words.length / 2.5, 8);
-    words.forEach((_, i) => wordTimes.current.push(t - spread + (spread * (i + 1)) / words.length));
+    wordTimes.current.push(...updateWordTimes(provisionalTimes, words.length, t));
 
     const marks = detectDisfluencies(clean);
     const newFillers = marks.filter((m) => isFillerKind(m.kind)).map((m) => ({ word: m.word, kind: m.kind, t }));
@@ -124,13 +133,20 @@ export function useLiveSpeech(): LiveSpeechState {
     rec.maxAlternatives = 1;
 
     rec.onresult = (event: AnyRecognition) => {
-      let interimText = "";
+      const interimParts = [];
+      let provisionalTimes = interimWordTimes.current;
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const res = event.results[i];
-        if (res.isFinal) handleFinal(res[0].transcript);
-        else interimText += res[0].transcript;
+        if (res.isFinal) {
+          handleFinal(res[0].transcript, provisionalTimes);
+          provisionalTimes = [];
+        } else {
+          interimParts.push(res[0].transcript);
+        }
       }
-      setInterim(interimText);
+      const pending = interimParts.join(" ").trim();
+      interimWordTimes.current = updateWordTimes(provisionalTimes, pending ? pending.split(/\s+/).length : 0, getElapsedRef.current());
+      setInterim(pending);
     };
     rec.onerror = (event: AnyRecognition) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
@@ -141,6 +157,7 @@ export function useLiveSpeech(): LiveSpeechState {
       }
     };
     rec.onend = () => {
+      interimWordTimes.current = [];
       // Chrome ends continuous recognition after silence or ~60 s; keep it alive.
       if (wantRef.current) {
         try { rec.start(); } catch { /* already starting */ }
@@ -162,7 +179,7 @@ export function useLiveSpeech(): LiveSpeechState {
     wpmTimer.current = window.setInterval(() => {
       wpmRef.current = computeWpm();
       setWpm(wpmRef.current);
-    }, 1000);
+    }, WPM_REFRESH_MS);
   }, [computeWpm, handleFinal]);
 
   const stop = useCallback(() => {
@@ -170,12 +187,14 @@ export function useLiveSpeech(): LiveSpeechState {
     window.clearInterval(wpmTimer.current);
     try { recRef.current?.stop(); } catch { /* not running */ }
     recRef.current = null;
+    interimWordTimes.current = [];
     setListening(false);
     setInterim("");
   }, []);
 
   const reset = useCallback(() => {
     wordTimes.current = [];
+    interimWordTimes.current = [];
     fillersRef.current = [];
     hedgesRef.current = [];
     wpmRef.current = 0;

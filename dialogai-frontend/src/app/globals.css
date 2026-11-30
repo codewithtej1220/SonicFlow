@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-@font-face { font-family: "Instrument Serif"; src: url("/sonicflow/instrument-serif.woff2") format("woff2"); font-display: swap; }
 @font-face { font-family: Inter; src: url("/sonicflow/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: Caveat; src: url("/sonicflow/caveat.woff2") format("woff2"); font-weight: 600; font-display: swap; }
 
@@ -33,11 +32,8 @@
   --sf-panel-rose: #302237;
   --sf-tint-pink: #ffb8e1;
   --sf-tint-blue: #92dbf6;
-  --font-plex-mono: ui-monospace, Menlo, monospace;
-  --font-display: "Instrument Serif", Georgia, serif;
   --sf-heading-font: "Helvetica Neue", Helvetica, Arial, sans-serif;
   --font-body: Inter, system-ui, sans-serif;
-  --font-data: var(--font-plex-mono);
 }
 
 :root[data-theme="light"] {
@@ -85,9 +81,9 @@
   --color-slate: var(--color-slate);
   --color-slate-dim: var(--color-slate-dim);
 
-  --font-display: var(--font-display);
+  --font-display: var(--sf-heading-font);
   --font-body: var(--font-body);
-  --font-data: var(--font-data);
+  --font-data: var(--font-body);
 }
 
 body {
@@ -137,16 +133,48 @@ html { scroll-behavior: smooth; }
 .sf-handwritten { font-family: Caveat, cursive; font-weight: 600; color: var(--color-signal); }
 .sf-dots { background-image: radial-gradient(circle, var(--color-signal) 1px, transparent 1.65px); background-size: 12px 12px; opacity: .42; }
 .sf-stage { isolation: isolate; background: radial-gradient(ellipse at 48% 51%, color-mix(in srgb, var(--sf-lilac) 22%, transparent), transparent 61%), var(--sf-stage); }
+.sf-floating-coach {
+  right: max(clamp(.75rem, 2vw, 2rem), env(safe-area-inset-right));
+  bottom: max(clamp(.75rem, 2vw, 2rem), env(safe-area-inset-bottom));
+  max-width: calc(100% - max(.75rem, env(safe-area-inset-left)) - max(clamp(.75rem, 2vw, 2rem), env(safe-area-inset-right)));
+}
+.sf-coach-bubble::after {
+  position: absolute;
+  right: -.36rem;
+  bottom: 1.15rem;
+  width: .65rem;
+  height: .65rem;
+  transform: rotate(45deg);
+  border-right: 1px solid var(--color-ink-line);
+  border-top: 1px solid var(--color-ink-line);
+  background: var(--sf-bubble);
+  content: "";
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sf-quill-float { animation: sf-quill-float 4.6s ease-in-out infinite; }
+  .sf-quill-reaction[data-reacting] { animation: sf-quill-wiggle .66s ease-in-out both; transform-origin: 50% 82%; }
+}
+@keyframes sf-quill-float {
+  50% { translate: 0 clamp(-7px, -.55vw, -3px); }
+}
+@keyframes sf-quill-wiggle {
+  22% { transform: translateY(-3px) rotate(-6deg); }
+  44% { transform: translateY(-2px) rotate(5deg); }
+  66% { transform: rotate(-3deg); }
+  83% { transform: rotate(2deg); }
+}
 .sf-gradient-line { height: 1px; background: linear-gradient(90deg, var(--sf-pink), var(--sf-lilac), var(--sf-sky), transparent); }
 .sf-track { accent-color: var(--sf-lilac); height: 8px; width: 100%; display: block; appearance: none; overflow: hidden; border-radius: 99px; background: var(--color-ink-line); }
 .sf-track::-webkit-progress-bar { background: var(--color-ink-line); border-radius: 99px; }
 .sf-track::-webkit-progress-value { background: var(--sf-gradient); border-radius: 99px; }
 .sf-track::-moz-progress-bar { background: var(--sf-gradient); border-radius: 99px; }
 .sf-nav { background: color-mix(in srgb, var(--color-ink) 91%, transparent); backdrop-filter: blur(18px); }
-.sf-field { width: 100%; border: 1px solid var(--color-ink-line); border-radius: .9rem; padding: .75rem .85rem; background: var(--color-ink); color: var(--color-paper); font-size: .925rem; }
+.sf-field { width: 100%; border: 1px solid var(--color-ink-line); border-radius: .9rem; padding: .75rem .85rem; background: var(--color-ink); color: var(--color-paper); font-family: var(--font-body); font-size: .925rem; }
 .sf-field::placeholder { color: var(--color-slate-dim); }
 .sf-chip { display: inline-flex; min-height: 2.5rem; align-items: center; gap: .5rem; padding-inline: .85rem; border: 1px solid var(--color-ink-line); border-radius: 999px; color: var(--color-slate); font-size: .82rem; }
 .sf-chip:hover, .sf-chip[aria-pressed="true"], .sf-chip[aria-current="page"] { background: var(--sf-bubble); color: var(--color-paper); border-color: var(--color-signal); }
+[data-quill-tour-current] { outline: 2px solid var(--color-signal); outline-offset: 4px; box-shadow: 0 0 14px color-mix(in srgb, var(--color-signal) 28%, transparent); }
+body:has([data-quill-tour-panel]) [data-quill-dashboard] { padding-bottom: 14rem; }
 :where(h1, h2, h3, h4, h5, h6, summary, .sf-heading):not(.sf-handwritten) {
   font-family: var(--sf-heading-font);
   font-weight: 800;

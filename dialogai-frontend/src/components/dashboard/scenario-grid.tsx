@@ -74,7 +74,7 @@ export function ScenarioGrid({ onSessionStarted }: { onSessionStarted?: (id: str
               <p className="mb-4 text-xs italic leading-relaxed text-slate-dim">&ldquo;{s.prompts[0]}&rdquo;</p>
               <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-signal" aria-label={`${scenarioXp(s.type)} XP per analysed run`}><Zap size={14} aria-hidden /> +{scenarioXp(s.type)} XP</span>
-                <Button size="sm" onClick={() => handleStart(s.type)} disabled={pendingType !== null} aria-label={`Practise ${s.name}`}>
+                <Button size="sm" data-quill-tour="scenario" onClick={() => handleStart(s.type)} disabled={pendingType !== null} aria-label={`Practise ${s.name}`}>
                   {pendingType === s.type ? <><LoaderCircle className="h-3.5 w-3.5 animate-spin" /> Preparing…</> : "Practise this"}
                 </Button>
               </div>

@@ -112,7 +112,7 @@ def download_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="dialogai-report-{str(session_id)[:8]}.pdf"',
+            "Content-Disposition": f'attachment; filename="sonicflow-report-{str(session_id)[:8]}.pdf"',
             "Content-Length": str(len(pdf_bytes)),
         },
     )

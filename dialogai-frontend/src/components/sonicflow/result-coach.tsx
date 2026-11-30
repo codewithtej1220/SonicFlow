@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, RotateCcw, Volume2, Zap } from "lucide-react";
-import { Quill, QuillStage } from "@/components/sonicflow/identity";
+import { AccountQuill } from "@/components/sonicflow/account-quill";
+import { QuillStage } from "@/components/sonicflow/identity";
 import { badgeDetails } from "@/components/sonicflow/rewards";
 import { Button } from "@/components/ui/button";
 import { coachApi, type CoachFeedback, type TranscriptComparison } from "@/lib/api";
@@ -106,7 +107,7 @@ export function ResultCoach({ sessionId, userId, context, raw, fillers, pace, xp
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
       <QuillStage className="grid min-h-65 grid-cols-[32%_minmax(0,1fr)] items-center gap-2 p-4 sm:grid-cols-[36%_minmax(0,1fr)] sm:p-6">
-        <Quill className="w-full" />
+        <AccountQuill className="w-full" />
         <div className="min-w-0">
           <div className="sf-bubble p-3 text-sm leading-relaxed sm:p-4">
             <h2 className="sf-handwritten text-3xl leading-none">Quill says</h2>

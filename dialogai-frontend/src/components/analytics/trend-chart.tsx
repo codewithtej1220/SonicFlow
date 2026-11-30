@@ -52,13 +52,13 @@ export function TrendChart({ history }: TrendChartProps) {
         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-ink-line)" vertical={false} />
         <XAxis
           dataKey="label"
-          tick={{ fill: "var(--color-slate-dim)", fontSize: 11, fontFamily: "var(--font-plex-mono)" }}
+          tick={{ fill: "var(--color-slate-dim)", fontSize: 11, fontFamily: "var(--font-body)" }}
           axisLine={{ stroke: "var(--color-ink-line)" }}
           tickLine={false}
         />
         <YAxis
           domain={[0, 100]}
-          tick={{ fill: "var(--color-slate-dim)", fontSize: 11, fontFamily: "var(--font-plex-mono)" }}
+          tick={{ fill: "var(--color-slate-dim)", fontSize: 11, fontFamily: "var(--font-body)" }}
           axisLine={false}
           tickLine={false}
         />
@@ -69,12 +69,12 @@ export function TrendChart({ history }: TrendChartProps) {
             borderRadius: 8,
             color: "var(--color-paper)",
             fontSize: 12,
-            fontFamily: "var(--font-plex-mono)",
+            fontFamily: "var(--font-body)",
           }}
           cursor={{ stroke: "var(--color-ink-line)" }}
         />
         <Legend
-          wrapperStyle={{ fontSize: 11, fontFamily: "var(--font-plex-mono)", color: "var(--color-slate)" }}
+          wrapperStyle={{ fontSize: 11, fontFamily: "var(--font-body)", color: "var(--color-slate)" }}
         />
         <Line type="monotone" dataKey="overall" stroke="var(--color-signal)" strokeWidth={2} dot={{ r: 3, fill: "var(--color-signal)" }} />
         <Line type="monotone" dataKey="clarity" stroke="var(--color-pulse)" strokeWidth={1.5} dot={false} strokeDasharray="4 2" />

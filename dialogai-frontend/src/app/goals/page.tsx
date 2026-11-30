@@ -6,7 +6,8 @@ import { ArrowRight, Mic, Pencil, Square, Volume2 } from "lucide-react";
 import { useAuth } from "@/components/auth/auth-provider";
 import { ProtectedRoute } from "@/components/auth/protected-route";
 import { DashboardNav } from "@/components/dashboard/nav";
-import { DotField, Quill, QuillStage } from "@/components/sonicflow/identity";
+import { AccountQuill } from "@/components/sonicflow/account-quill";
+import { DotField, QuillStage } from "@/components/sonicflow/identity";
 import { Button } from "@/components/ui/button";
 import { useDictation } from "@/hooks/use-dictation";
 import { coachApi } from "@/lib/api";
@@ -178,7 +179,7 @@ function Goals() {
         </form>
         <aside className="grid min-w-0 gap-5">
           <QuillStage className="flex min-h-48 items-center justify-center gap-0 p-4">
-            <Quill className="w-[43%] max-w-[170px] shrink-0" />
+            <AccountQuill className="w-[43%] max-w-[170px] shrink-0" />
             <div className="sf-bubble max-w-55 p-3 sm:p-4">
               <p className="sf-handwritten text-2xl">Quill says</p>
               <p className="text-sm leading-relaxed">Start with the topic, then tell me how long you want to speak.</p>

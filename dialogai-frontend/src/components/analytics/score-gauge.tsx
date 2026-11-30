@@ -74,8 +74,8 @@ export function ScoreGauge({ score, label, color, size = "sm" }: ScoreGaugeProps
           textAnchor="middle"
           fill="var(--color-paper)"
           fontSize={isLg ? 28 : 17}
-          fontFamily="var(--font-plex-mono, monospace)"
-          fontWeight="500"
+          fontFamily="var(--sf-heading-font)"
+          fontWeight="700"
         >
           {Math.round(score)}
         </text>

@@ -73,8 +73,9 @@ class TestPDFGenerator:
 
     def test_contains_brand_name(self):
         result = self._build()
-        # Brand name should appear somewhere in the PDF text streams
-        assert b"DialogAI" in result
+        assert b"SonicFlow Session Report" in result
+        assert b"/Author (SonicFlow)" in result
+        assert b"DialogAI" not in result
 
     def test_empty_feedback_still_builds(self):
         result = self._build(feedback_events=[])

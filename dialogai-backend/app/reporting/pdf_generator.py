@@ -1,5 +1,5 @@
 """
-PDF report generator for completed DialogAI sessions.
+PDF report generator for completed SonicFlow sessions.
 
 Produces a single-page (or multi-page for long feedback lists) report with:
   - Branded header with session metadata
@@ -15,8 +15,9 @@ import io
 from xml.sax.saxutils import escape
 
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 from reportlab.platypus import (
@@ -29,15 +30,18 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-# DialogAI design tokens mapped to ReportLab colours
-INK = colors.HexColor("#11151b")
-INK_RAISED = colors.HexColor("#181d26")
-SIGNAL = colors.HexColor("#ff9f4a")
-PULSE = colors.HexColor("#54d6c4")
-FLAG = colors.HexColor("#ff6b6b")
-PAPER = colors.HexColor("#f4f1e8")
-SLATE = colors.HexColor("#8b93a6")
-LINE = colors.HexColor("#262d3a")
+# SonicFlow's dark theme, from the frontend palette.
+INK = colors.HexColor("#0f0d14")
+INK_RAISED = colors.HexColor("#1a1722")
+NAVY = colors.HexColor("#181d36")
+SIGNAL = colors.HexColor("#c7b8ff")
+PULSE = colors.HexColor("#aebfff")
+PINK = colors.HexColor("#ffb8e1")
+LILAC = colors.HexColor("#b7a4ff")
+SKY = colors.HexColor("#7fd6f5")
+PAPER = colors.HexColor("#f3eff8")
+SLATE = colors.HexColor("#c4bad1")
+LINE = colors.HexColor("#383244")
 
 PAGE_W, PAGE_H = A4
 
@@ -62,7 +66,7 @@ class ScoreGauge(Flowable):
             return PULSE
         if self.score >= 45:
             return SIGNAL
-        return FLAG
+        return PINK
 
     def draw(self):
         c = self.canv
@@ -115,36 +119,37 @@ class StatBar(Flowable):
     def _bar_color(self) -> colors.HexColor:
         if self.label.lower().startswith("filler"):
             return PULSE if self.value <= self.benchmark else (
-                SIGNAL if self.value <= self.benchmark * 2 else FLAG
+                SIGNAL if self.value <= self.benchmark * 2 else PINK
             )
-        # WPM: green if 110-170
+        # Highlight speaking pace within the target range.
         if 110 <= self.value <= 170:
             return PULSE
-        return SIGNAL if 80 <= self.value <= 200 else FLAG
+        return SIGNAL if 80 <= self.value <= 200 else PINK
 
     def draw(self):
         c = self.canv
-        bar_w = self.width - 60
-        bar_h = 8
-        bar_x, bar_y = 60, 14
+        bar_w = self.width
+        bar_h = 6
+        bar_x, bar_y = 0, 5
 
         # Label + value
         c.setFillColor(SLATE)
         c.setFont("Helvetica", 8)
-        c.drawString(0, 16, self.label)
+        c.drawString(0, 20, self.label)
         c.setFillColor(PAPER)
         c.setFont("Helvetica-Bold", 10)
         val_str = f"{int(self.value)}{self.unit}"
-        c.drawRightString(56, 14, val_str)
+        c.drawRightString(self.width, 20, val_str)
 
         # Track
         c.setFillColor(LINE)
         c.roundRect(bar_x, bar_y, bar_w, bar_h, 3, fill=1, stroke=0)
 
         # Fill
-        fill_w = min((self.value / self.max_value), 1.0) * bar_w
-        c.setFillColor(self._bar_color())
-        c.roundRect(bar_x, bar_y, fill_w, bar_h, 3, fill=1, stroke=0)
+        fill_w = min(self.value / self.max_value, 1.0) * bar_w
+        if fill_w > 0:
+            c.setFillColor(self._bar_color())
+            c.roundRect(bar_x, bar_y, fill_w, bar_h, min(3, fill_w / 2), fill=1, stroke=0)
 
         # Benchmark tick
         tick_x = bar_x + (self.benchmark / self.max_value) * bar_w
@@ -186,22 +191,20 @@ def build_pdf(
     doc = SimpleDocTemplate(
         buf,
         pagesize=A4,
-        leftMargin=20 * mm,
-        rightMargin=20 * mm,
+        leftMargin=17.5 * mm,
+        rightMargin=17.5 * mm,
         topMargin=18 * mm,
         bottomMargin=18 * mm,
-        title=f"DialogAI Session Report — {session_id[:8]}",
-        author="DialogAI",
+        title=f"SonicFlow Session Report - {session_id[:8]}",
+        author="SonicFlow",
     )
 
     styles = _build_styles()
     story = []
 
     # --- Header ---
-    story.append(_header_table(session_id, scenario_name, started_at, duration_seconds, styles))
-    story.append(Spacer(1, 6 * mm))
-    story.append(HRFlowable(width="100%", thickness=0.5, color=LINE))
-    story.append(Spacer(1, 4 * mm))
+    story.append(_header_table(session_id, scenario_name, started_at, duration_seconds))
+    story.append(Spacer(1, 7 * mm))
 
     # --- Summary ---
     story.append(Paragraph("Session Summary", styles["section_head"]))
@@ -228,7 +231,7 @@ def build_pdf(
     # --- Strengths / weaknesses / recommendations ---
     for heading, key, color in [
         ("Strengths", "strengths", PULSE),
-        ("Areas to Improve", "weaknesses", FLAG),
+        ("Areas to Improve", "weaknesses", PINK),
         ("Recommendations", "recommendations", SIGNAL),
     ]:
         text = report_text.get(key, "—")
@@ -236,11 +239,10 @@ def build_pdf(
             story.append(_section_block(heading, text, color, styles))
             story.append(Spacer(1, 3 * mm))
 
-    story.append(HRFlowable(width="100%", thickness=0.5, color=LINE))
-    story.append(Spacer(1, 4 * mm))
-
     # --- Feedback timeline ---
     if feedback_events:
+        story.append(HRFlowable(width="100%", thickness=0.5, color=LINE))
+        story.append(Spacer(1, 4 * mm))
         story.append(Paragraph("Feedback Timeline", styles["section_head"]))
         story.append(Spacer(1, 2 * mm))
         story.extend(_feedback_table(feedback_events, styles))
@@ -254,12 +256,13 @@ def build_pdf(
 # ---------------------------------------------------------------------------
 
 def _build_styles() -> dict:
-    base = getSampleStyleSheet()
     return {
         "section_head": ParagraphStyle(
             "section_head",
             fontName="Helvetica-Bold",
-            fontSize=11,
+            fontSize=13,
+            leading=16,
+            keepWithNext=True,
             textColor=PAPER,
             spaceAfter=2,
         ),
@@ -297,29 +300,43 @@ def _draw_background(c: canvas.Canvas, doc) -> None:
     c.saveState()
     c.setFillColor(INK)
     c.rect(0, 0, PAGE_W, PAGE_H, fill=1, stroke=0)
-    # Footer
+
+    accent = c.beginPath()
+    accent.rect(0, PAGE_H - 3, PAGE_W, 3)
+    c.saveState()
+    c.clipPath(accent, stroke=0)
+    c.linearGradient(0, 0, PAGE_W, 0, [PINK, LILAC, SKY])
+    c.restoreState()
+
+    c.setStrokeColor(LINE)
+    c.setLineWidth(0.5)
+    c.line(20 * mm, 15 * mm, PAGE_W - 20 * mm, 15 * mm)
     c.setFillColor(SLATE)
     c.setFont("Helvetica", 7)
-    c.drawCentredString(PAGE_W / 2, 10 * mm, f"DialogAI — Page {doc.page}")
+    c.drawString(20 * mm, 10 * mm, "SonicFlow")
+    c.drawRightString(PAGE_W - 20 * mm, 10 * mm, f"Page {doc.page}")
     c.restoreState()
 
 
-def _header_table(session_id, scenario_name, started_at, duration_seconds, styles):
+def _header_table(session_id, scenario_name, started_at, duration_seconds):
     dur_str = "—"
     if duration_seconds is not None:
         m, s = divmod(duration_seconds, 60)
         dur_str = f"{m}m {s}s"
 
-    brand_style = ParagraphStyle("brand", fontName="Helvetica-BoldOblique",
-                                   fontSize=18, textColor=SIGNAL)
+    brand_style = ParagraphStyle("brand", fontName="Helvetica-Bold",
+                                 fontSize=25, leading=29, textColor=PAPER)
     title_style = ParagraphStyle("title", fontName="Helvetica-Bold",
-                                  fontSize=11, textColor=PAPER)
-    sub_style   = ParagraphStyle("sub",   fontName="Helvetica",
-                                  fontSize=8,  textColor=SLATE, leading=12)
+                                  fontSize=10, leading=15, textColor=SLATE)
+    sub_style = ParagraphStyle("sub", fontName="Helvetica", alignment=TA_RIGHT,
+                                fontSize=8, textColor=SLATE, leading=13)
     data = [
         [
-            Paragraph("DialogAI", brand_style),
-            Paragraph(f"Session Report<br/><font size='8'>{scenario_name}</font>", title_style),
+            [
+                Paragraph(f'Sonic<font color="{SIGNAL.hexval()}"><i>Flow</i></font>', brand_style),
+                Spacer(1, 4),
+                Paragraph(f"Session Report / {escape(scenario_name)}", title_style),
+            ],
             Paragraph(
                 f"ID: {session_id[:8]}…<br/>"
                 f"Date: {started_at[:10]}<br/>"
@@ -328,11 +345,14 @@ def _header_table(session_id, scenario_name, started_at, duration_seconds, style
             ),
         ]
     ]
-    t = Table(data, colWidths=[50 * mm, 80 * mm, 50 * mm])
+    t = Table(data, colWidths=[117 * mm, 53 * mm])
     t.setStyle(TableStyle([
-        ("ALIGN", (0, 0), (0, 0), "LEFT"),
-        ("ALIGN", (1, 0), (1, 0), "CENTER"),
-        ("ALIGN", (2, 0), (2, 0), "RIGHT"),
+        ("BACKGROUND", (0, 0), (-1, -1), NAVY),
+        ("BOX", (0, 0), (-1, -1), 0.5, LINE),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+        ("TOPPADDING", (0, 0), (-1, -1), 12),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
     ]))
     return t
@@ -375,6 +395,7 @@ def _section_block(heading: str, text: str, color: colors.HexColor, styles: dict
     ]
     t = Table(data, colWidths=[170 * mm])
     t.setStyle(TableStyle([
+        ("NOSPLIT", (0, 0), (-1, -1)),
         ("BACKGROUND", (0, 0), (-1, 0), INK_RAISED),
         ("LEFTPADDING", (0, 0), (-1, -1), 10),
         ("RIGHTPADDING", (0, 0), (-1, -1), 10),
@@ -388,7 +409,7 @@ def _section_block(heading: str, text: str, color: colors.HexColor, styles: dict
 
 
 def _feedback_table(events: list[dict], styles: dict) -> list:
-    SEV_HEX = {"warning": "ff6b6b", "positive": "54d6c4", "info": "8b93a6"}
+    severity_colors = {"warning": PINK, "positive": PULSE}
     CAT_LABELS = {
         "filler_words": "Fillers", "speaking_pace": "Pace",
         "clarity": "Clarity", "eye_contact": "Eye contact",
@@ -397,28 +418,29 @@ def _feedback_table(events: list[dict], styles: dict) -> list:
         "gestures": "Gestures", "posture": "Posture",
     }
 
-    rows = []
-    for ev in events[:40]:   # cap at 40 to keep PDF to 2 pages
+    if not events:
+        return [Paragraph("No feedback events recorded.", styles["body"])]
+
+    rows = [[Paragraph(label, styles["label"]) for label in ("Time", "Category", "Feedback")]]
+    for ev in events[:40]:
         m, s = divmod(int(ev.get("timestamp_offset_seconds", 0)), 60)
         ts = f"{m:02d}:{s:02d}"
         cat = CAT_LABELS.get(ev.get("category", "general"), ev.get("category", ""))
-        sev_hex = SEV_HEX.get(ev.get("severity", "info"), "8b93a6")
+        severity_color = severity_colors.get(ev.get("severity"), SLATE)
         row_data = [
-            Paragraph(f'<font color="#{sev_hex}">{ts}</font>', styles["body"]),
+            Paragraph(f'<font color="{severity_color.hexval()}">{ts}</font>', styles["body"]),
             Paragraph(f'<b>{cat}</b>', styles["feedback_cat"]),
             Paragraph(escape(ev.get("message", "")), styles["feedback_msg"]),
         ]
         rows.append(row_data)
 
-    if not rows:
-        return [Paragraph("No feedback events recorded.", styles["body"])]
-
-    t = Table(rows, colWidths=[16 * mm, 28 * mm, 126 * mm])
+    t = Table(rows, colWidths=[16 * mm, 28 * mm, 126 * mm], repeatRows=1)
     t.setStyle(TableStyle([
         ("FONTSIZE", (0, 0), (-1, -1), 8),
         ("TOPPADDING", (0, 0), (-1, -1), 3),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-        ("ROWBACKGROUNDS", (0, 0), (-1, -1), [INK, INK_RAISED]),
+        ("BACKGROUND", (0, 0), (-1, 0), NAVY),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [INK, INK_RAISED]),
         ("LINEBELOW", (0, 0), (-1, -1), 0.25, LINE),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
     ]))
@@ -493,10 +515,10 @@ def _insight_sections(ins: dict, styles: dict) -> list:
         data = []
         for r in rewrites[:4]:
             data.append([
-                Paragraph(f'<font color="#ff6b6b">Before:</font> {escape(r.get("original", ""))}',
+                Paragraph(f'<font color="{PINK.hexval()}">Before:</font> {escape(r.get("original", ""))}',
                           styles["feedback_msg"]),
-                Paragraph(f'<font color="#54d6c4">After:</font> {escape(r.get("improved", ""))}'
-                          f'<br/><font color="#8b93a6" size="7">{escape(r.get("why", ""))}</font>',
+                Paragraph(f'<font color="{PULSE.hexval()}">After:</font> {escape(r.get("improved", ""))}'
+                          f'<br/><font color="{SLATE.hexval()}" size="7">{escape(r.get("why", ""))}</font>',
                           styles["feedback_msg"]),
             ])
         t = Table(data, colWidths=[85 * mm, 85 * mm])

@@ -27,14 +27,14 @@ export function DashboardNav() {
         <Wordmark href="/dashboard" />
         <div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 sm:col-span-1 sm:row-start-auto">
           {links.map(({ href, label, icon: Icon }) => (
-            <Link key={href} href={href} className="sf-chip" aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}>
+              <Link key={href} href={href} data-quill-tour={label.toLowerCase()} className="sf-chip" aria-current={pathname === href || pathname.startsWith(href + "/") ? "page" : undefined}>
               <Icon size={15} aria-hidden /> {label}
             </Link>
           ))}
         </div>
         <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 sm:col-start-3">
           <ThemeToggle />
-          <button type="button" className="grid size-10 place-items-center rounded-full border border-ink-line hover:bg-ink-raised" title="Log out" aria-label="Log out" onClick={async () => { await logout(); router.push("/"); }}><LogOut size={16} /></button>
+          <button type="button" data-quill-tour="logout" className="grid size-10 place-items-center rounded-full border border-ink-line hover:bg-ink-raised" title="Log out" aria-label="Log out" onClick={async () => { await logout(); router.push("/"); }}><LogOut size={16} /></button>
         </div>
       </nav>
     </header>
