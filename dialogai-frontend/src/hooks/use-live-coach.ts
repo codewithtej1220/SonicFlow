@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { liveApi } from "@/lib/api";
+import type { CoachLanguage } from "@/lib/coach-language";
 import { LiveCoach, type CoachAlert, type CoachContext } from "@/lib/live-coach";
 
 const TICK_MS = 500;
@@ -23,7 +24,7 @@ export interface LiveCoachState {
   dismiss: (id: number) => void;
 }
 
-export function useLiveCoach(): LiveCoachState {
+export function useLiveCoach(language: CoachLanguage): LiveCoachState {
   const [alerts, setAlerts] = useState<CoachAlert[]>([]);
   const [active, setActive] = useState<CoachAlert[]>([]);
   const coach = useRef(new LiveCoach());
@@ -41,7 +42,7 @@ export function useLiveCoach(): LiveCoachState {
       await liveApi.postEvents(sid, batch.map((a) => ({
         category: a.category,
         severity: a.severity,
-        message: `${a.title}: ${a.message}`.slice(0, 300),
+        message: a.reportText.slice(0, 300),
         timestamp_offset_seconds: Math.max(0, +a.t.toFixed(1)),
       })));
     } catch {
@@ -59,7 +60,7 @@ export function useLiveCoach(): LiveCoachState {
 
     tickRef.current = window.setInterval(() => {
       const now = performance.now();
-      const fired = coach.current.evaluate(getContext(), now);
+      const fired = coach.current.evaluate(getContext(), now, language);
       if (fired.length) {
         queue.current.push(...fired);
         setAlerts((prev) => [...fired, ...prev].slice(0, 80));
@@ -77,7 +78,7 @@ export function useLiveCoach(): LiveCoachState {
     }, TICK_MS);
 
     flushRef.current = window.setInterval(flush, FLUSH_MS);
-  }, [flush]);
+  }, [flush, language]);
 
   const stop = useCallback(async () => {
     window.clearInterval(tickRef.current);

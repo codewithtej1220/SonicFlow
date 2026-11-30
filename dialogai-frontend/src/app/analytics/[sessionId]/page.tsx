@@ -145,6 +145,7 @@ export default function SessionAnalyticsPage() {
             <div className="flex flex-col gap-6">
               <ResultCoach sessionId={sessionId} userId={userId} context={context}
                 raw={ins?.transcript.map((segment) => segment.text).join(" ") ?? ""}
+                slips={ins?.speech.slips_per_minute != null ? ins.speech.bridges?.length ?? 0 : undefined} source={ins?.transcript_source}
                 fillers={ins?.speech.fillers_per_minute} pace={data.score.words_per_minute}
                 xp={earnedScenarioXp(data.scenario_type, data.analysis_status)} />
               <details className="sf-panel p-4 sm:p-6">

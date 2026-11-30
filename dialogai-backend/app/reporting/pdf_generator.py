@@ -12,7 +12,8 @@ Produces a single-page (or multi-page for long feedback lists) report with:
 All dimensions are in points (72 pt = 1 inch). Letter/A4 compatible.
 """
 import io
-from xml.sax.saxutils import escape
+import re
+from xml.sax.saxutils import escape as xml_escape
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_RIGHT
@@ -44,6 +45,11 @@ SLATE = colors.HexColor("#c4bad1")
 LINE = colors.HexColor("#383244")
 
 PAGE_W, PAGE_H = A4
+
+
+def escape(text: str) -> str:
+    """Escape for Paragraph. The PDF fonts have no Devanagari, which would print as black boxes."""
+    return xml_escape(re.sub(r"[\u0900-\u097f]+(?:\s+[\u0900-\u097f]+)*", "[Hindi]", text))
 
 
 # ---------------------------------------------------------------------------
@@ -473,6 +479,9 @@ def _insight_sections(ins: dict, styles: dict) -> list:
                              f"articulation {sp.get('articulation_rate', 0):.0f} wpm"))
         breakdown = ", ".join(f"{w} x{c}" for w, c in list((sp.get("filler_breakdown") or {}).items())[:6]) or "none"
         rows.append(("Fillers", f"{sp.get('filler_count', 0)} ({sp.get('fillers_per_minute', 0):.1f}/min): {breakdown}"))
+        if "slips_per_minute" in sp:
+            rows.append(("Hindi slips", f"{len(sp.get('bridges') or [])} ({sp['slips_per_minute']:.1f}/min), "
+                                        f"{sp.get('hindi_share', 0) * 100:.0f}% of words"))
         rows.append(("Hedges / repeats", f"{sp.get('hedge_count', 0)} hedges, {sp.get('repetition_count', 0)} repeats"))
         pauses = sp.get("pauses") or {}
         rows.append(("Pauses", f"{pauses.get('count', 0)} pauses, {pauses.get('long_count', 0)} long "

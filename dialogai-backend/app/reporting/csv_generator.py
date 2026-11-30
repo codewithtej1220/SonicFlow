@@ -93,6 +93,10 @@ def _write_insights(writer, ins: dict) -> None:
         writer.writerow(["Fillers per minute", sp.get("fillers_per_minute", 0)])
         for word, count in (sp.get("filler_breakdown") or {}).items():
             writer.writerow([f"Filler: {word}", count])
+        if "slips_per_minute" in sp:
+            writer.writerow(["Hindi slips", len(sp.get("bridges") or [])])
+            writer.writerow(["Hindi slips per minute", sp["slips_per_minute"]])
+            writer.writerow(["Hindi words (%)", round(sp.get("hindi_share", 0) * 100, 1)])
         writer.writerow(["Hedges", sp.get("hedge_count", 0)])
         writer.writerow(["Repetitions", sp.get("repetition_count", 0)])
         writer.writerow(["Articulation rate (wpm)", sp.get("articulation_rate", 0)])

@@ -95,7 +95,7 @@ export interface SessionAnalytics {
 export interface TranscriptMark {
   index: number;
   length: number;
-  kind: "vocal" | "verbal" | "vague" | "hedge" | "repetition" | "unclear";
+  kind: "vocal" | "verbal" | "vague" | "hedge" | "repetition" | "unclear" | "hindi";
   word: string;
 }
 
@@ -176,7 +176,12 @@ export interface SessionInsights {
     filler_timeline: { t: number; word: string; kind: string }[];
     filler_bursts: { t: number; count: number; words: string[] }[];
     filler_tolerance_per_min: number;
+    /** Missing for recordings made before Hindi slips were counted. */
+    slips_per_minute?: number;
+    hindi_share?: number;
+    bridges?: unknown[];
   };
+  transcript_source?: "wispr" | "shruti" | null;
   voice: VoiceInsights | null;
   body: BodyInsights | null;
   engagement_timeline: { t: number; attention: number; eye_contact: boolean; posture: number | null; head_movement: number | null }[];

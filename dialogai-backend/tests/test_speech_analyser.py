@@ -2,7 +2,7 @@
 Unit tests for the speech intelligence module.
 
 These tests run without any model, database, or network connection.
-They validate the analytics logic that processes Whisper output.
+They validate the analytics logic that processes transcripts.
 """
 import pytest
 

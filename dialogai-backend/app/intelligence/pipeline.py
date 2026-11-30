@@ -32,7 +32,7 @@ from app.intelligence.speech.analyser import (
     find_filler_bursts,
     generate_speech_feedback,
 )
-from app.intelligence.speech.bridges import find_bridges, translate_bridges
+from app.intelligence.speech.bridges import find_bridges, hindi_word_positions, translate_bridges
 from app.intelligence.speech.fillers import detect_disfluencies
 from app.intelligence.types import (
     BodyLanguageAnalysis,
@@ -72,6 +72,7 @@ def run_session_analysis(
     engagement_score: float = 50.0,
     scenario_type: str | None = None,
     audio_path: Path | None = None,
+    transcript_source: str | None = None,
 ) -> None:
     """
     Synchronous entry point for BackgroundTasks.
@@ -80,7 +81,7 @@ def run_session_analysis(
     Celery or ARQ. For now, BackgroundTasks is the right level of complexity.
     """
     asyncio.run(
-        _analyse_async(session_id, segments, db, scenario_name, engagement_score, scenario_type, audio_path)
+        _analyse_async(session_id, segments, db, scenario_name, engagement_score, scenario_type, audio_path, transcript_source)
     )
 
 
@@ -113,6 +114,7 @@ async def _analyse_async(
     engagement_score: float,
     scenario_type: str | None,
     audio_path: Path | None,
+    transcript_source: str | None = None,
 ) -> None:
     log.info("Starting analysis for session %s", session_id)
     session = db.get(CommunicationSession, session_id)
@@ -132,7 +134,8 @@ async def _analyse_async(
                   "is selected and unmuted, then try again.")
             return
 
-        speech.bridges = await translate_bridges(find_bridges(speech.full_text))
+        word_times = _build_word_timestamp_map(speech.full_text.split(), segments)
+        speech.bridges = await translate_bridges(find_bridges(speech.full_text, word_times))
 
         # --- 2. Prosody ---
         if audio_path is not None and settings.ENABLE_PROSODY:
@@ -149,7 +152,6 @@ async def _analyse_async(
             log.info("Body: eye contact %.0f%%, body score %.0f", body.eye_contact_rate * 100, body.body_language_score)
 
         # --- 4. NLP enrichment ---
-        word_times = _build_word_timestamp_map(speech.full_text.split(), segments)
         nlp = await run_nlp_pipeline(
             full_text=speech.full_text,
             filler_count=speech.filler_count,
@@ -173,7 +175,7 @@ async def _analyse_async(
                  scores.overall_score, scores.clarity_score, scores.confidence_score)
 
         # --- 6. Persist ---
-        _persist(session_id, segments, speech, nlp, scores, body, samples, profile, db)
+        _persist(session_id, segments, speech, nlp, scores, body, samples, profile, db, transcript_source)
         _mark(session, db, "done")
         log.info("Analysis persisted for session %s", session_id)
     except Exception as e:   # noqa: BLE001
@@ -223,12 +225,13 @@ def _persist(
     samples: list[dict],
     profile: ScenarioProfile,
     db: Session,
+    transcript_source: str | None = None,
 ) -> None:
     old = db.query(SessionInsight).filter(SessionInsight.session_id == session_id).first()
     coach = (old.data or {}).get("coach") if old else None   # said-vs-meant gap and topic survive re-analysis
     _clear_previous(session_id, db)
 
-    # Transcript rows (one per Whisper segment)
+    # Transcript rows (one per segment)
     for i, seg in enumerate(segments):
         db.add(Transcript(
             session_id=session_id,
@@ -278,6 +281,7 @@ def _persist(
     db.add(SessionInsight(
         session_id=session_id,
         data={**build_insights(segments, speech, nlp, scores, body, samples, profile),
+              "transcript_source": transcript_source,
               **({"coach": coach} if coach else {})},
     ))
 
@@ -298,9 +302,13 @@ def build_insights(
 
     # Per-segment highlights: word indices (within the segment) that are disfluent.
     unclear_pos = {u.position for u in speech.unclear_words}
-    # Unclear marks go first so a real filler on the same word (a quiet "um") wins in the viewer.
+    # Unclear and Hindi marks go first so a real filler on the same word (a quiet "um") wins in the viewer.
+    words = speech.full_text.split()
     all_hits = [FillerOccurrence(word=u.word, position=u.position, timestamp=u.timestamp, kind="unclear")
                 for u in speech.unclear_words] + [
+        FillerOccurrence(word=words[p], position=p, timestamp=0.0, kind="hindi")
+        for p in sorted(hindi_word_positions(speech.full_text))
+    ] + [
         h for h in detect_disfluencies(speech.full_text)
         if h.kind == "vocal" or not unclear_pos & set(range(h.position, h.position + len(h.word.split())))
     ]
@@ -378,6 +386,8 @@ def build_insights(
             "filler_tolerance_per_min": profile.filler_tolerance_per_min,
             "unclear_words": [asdict(u) for u in speech.unclear_words],
             "bridges": [asdict(b) for b in speech.bridges],
+            "slips_per_minute": speech.slips_per_minute,
+            "hindi_share": speech.hindi_share,
         },
         "voice": asdict(speech.prosody) if speech.prosody else None,
         "body": body_dict,

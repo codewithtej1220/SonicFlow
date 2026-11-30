@@ -9,8 +9,10 @@ python-multipart==0.0.9
 python-jose[cryptography]==3.3.0
 passlib==1.7.4
 bcrypt==4.0.1
-faster-whisper==1.1.1
-requests==2.32.3  # faster-whisper imports it but newer huggingface_hub no longer pulls it in
+shruti-onnx==0.2.0      # offline Hindi, English and Hinglish speech-to-text
+onnxruntime==1.23.2
+huggingface-hub==2.5.0  # downloads the Shruti model
+av==17.1.0              # decodes recordings
 numpy==2.2.6
 reportlab==4.2.5
 httpx==0.28.1

@@ -1,140 +1,161 @@
 """
-Speech-to-text via faster-whisper (local CPU inference, no API cost or
-network call needed). The model is downloaded once on first use and cached
-to `~/.cache/huggingface/hub`.
+Speech-to-text that never translates.
 
-Model selection:
-  - "tiny"  — fastest, ~39 MB, good enough for filler-word / WPM analysis
-  - "base"  — better accuracy, ~74 MB, recommended for production
-  - "small" — noticeably better for accented speech, ~244 MB
+  1. Wispr Flow (preferred): its desktop app types the talk into the practice
+     page, and the text is uploaded with the recording.
+  2. Shruti (offline backup): reads the recording when that text is missing or
+     clearly incomplete. It writes Hindi in Devanagari and English in Latin
+     letters, so a switch to Hindi stays visible to the analysis.
 
-The model name is read from settings so it can be changed per environment
-without a code change (e.g. use "tiny" in CI, "base" in production).
+Both give text only, so timing comes from the pauses in the recording. Neither
+says how sure it is of a word, so no words are marked unclear.
 """
 import logging
+import multiprocessing
+import os
+import re
 import uuid
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
+from threading import Lock
 
-from faster_whisper import WhisperModel
+import numpy as np
 
 from app.config import settings
-from app.intelligence.types import TranscriptSegment, WordTiming
+from app.intelligence.speech.audio import PAD_SECONDS, SR, decode_audio, speech_regions
+from app.intelligence.types import TranscriptSegment
 
 log = logging.getLogger(__name__)
 
-_DISFLUENT_PROMPT = (
-    "Umm, so, uh, let me think, like, hmm... Okay, I I mean, you know, "
-    "it's, uh, basically like this."
-)
+# Wispr Flow's text is trusted when it fits the time actually spent speaking.
+# shortcut: half a fast talk can still pass, compare with Shruti's text if that shows up
+MIN_WISPR_WORDS = 5
+WISPR_WORDS_PER_MINUTE = (60.0, 320.0)
 
-# Module-level singleton — loaded once, reused across requests.
-_model: WhisperModel | None = None
+# Shruti writes no punctuation. A pause this long ends a sentence, a shorter one is a comma.
+SENTENCE_PAUSE_SECONDS = 0.75
 
-
-def _get_model() -> WhisperModel:
-    global _model
-    if _model is None:
-        # Set WHISPER_MODEL in .env ("tiny" for speed, "small" for accuracy).
-        model_name = settings.WHISPER_MODEL
-        log.info("Loading Whisper model '%s' (first-call load, may take a few seconds)…", model_name)
-        _model = WhisperModel(model_name, device="cpu", compute_type="int8")
-        log.info("Whisper model loaded.")
-    return _model
+# Loading the model holds Python's global lock (10 seconds to over 2 minutes when
+# measured), which froze every request. So Shruti runs in a process of its own.
+_pool: ProcessPoolExecutor | None = None
+_pool_lock = Lock()
+_shruti = None   # only ever set inside that process
 
 
-def is_likely_hallucination(
-    avg_logprob: float,
-    no_speech_prob: float,
-    word_probs: list[float],
-    n_words: int,
-    duration: float,
-) -> bool:
+def _load_shruti():
+    global _shruti
+    if _shruti is None:
+        from shruti_onnx import DEFAULT_REPO, Shruti
+
+        # The Docker image ships the model. Elsewhere it downloads once, on first use.
+        model = settings.SHRUTI_MODEL_DIR if os.path.isdir(settings.SHRUTI_MODEL_DIR) else DEFAULT_REPO
+        _shruti = Shruti.load("hi", model=model, threads=4)
+    return _shruti
+
+
+def _transcribe_clips(clips: list[np.ndarray]) -> list[str]:
+    """Runs in Shruti's process. An empty list just loads the model."""
+    model = _load_shruti()
+    # The language is detected for each clip, and it never limits the script, so nothing is translated.
+    return [model.transcribe(clip)["text"].strip() for clip in clips]
+
+
+def _get_pool() -> ProcessPoolExecutor:
+    global _pool
+    with _pool_lock:
+        if _pool is None:
+            _pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+        return _pool
+
+
+def warm_up() -> None:
+    """Start loading Shruti in the background, so the first recording doesn't wait for it."""
+    if os.path.isdir(settings.SHRUTI_MODEL_DIR):
+        _get_pool().submit(_transcribe_clips, [])
+
+
+def _run_shruti(clips: list[np.ndarray]) -> list[str]:
+    global _pool
+    for attempt in (1, 2):
+        pool = _get_pool()
+        try:
+            return pool.submit(_transcribe_clips, clips).result()
+        except BrokenProcessPool:   # the process was killed, for example when memory ran out
+            log.warning("Shruti's process stopped (attempt %d of 2)", attempt)
+            with _pool_lock:
+                if _pool is pool:
+                    _pool = None
+    raise RuntimeError("the offline transcriber stopped unexpectedly. Close other apps to free up memory, then try again")
+
+
+def is_wispr_usable(text: str, regions: list[tuple[float, float]]) -> bool:
+    """False when the text is missing, cut short, or far too long for this recording."""
+    words = len(text.split())
+    minutes = sum(end - start for start, end in regions) / 60.0
+    if words < MIN_WISPR_WORDS or minutes <= 0:
+        return False
+    lo, hi = WISPR_WORDS_PER_MINUTE
+    return lo <= words / minutes <= hi
+
+
+def spread_text(text: str, regions: list[tuple[float, float]]) -> list[TranscriptSegment]:
+    """Share the words out over the speech regions by length. Joining the segments gives every word back."""
+    words = text.split()
+    total = sum(end - start for start, end in regions)
+    segments: list[TranscriptSegment] = []
+    used, spoken = 0, 0.0
+    for k, (start, end) in enumerate(regions):
+        spoken += end - start
+        upto = len(words) if k == len(regions) - 1 else round(len(words) * spoken / total)
+        if upto > used:
+            segments.append(TranscriptSegment(text=" ".join(words[used:upto]), start=start, end=end))
+            used = upto
+    return segments
+
+
+def _read_with_shruti(audio: np.ndarray, regions: list[tuple[float, float]]) -> list[TranscriptSegment]:
+    if not regions:
+        return []
+    clips = [audio[max(0, int((start - PAD_SECONDS) * SR)):int((end + PAD_SECONDS) * SR)] for start, end in regions]
+    return add_punctuation([
+        TranscriptSegment(text=text, start=start, end=end)
+        for text, (start, end) in zip(_run_shruti(clips), regions) if text
+    ])
+
+
+def add_punctuation(segments: list[TranscriptSegment]) -> list[TranscriptSegment]:
+    """Commas, full stops and capitals from the pauses; filler and sentence checks rely on them."""
+    new_sentence = True
+    for k, seg in enumerate(segments):
+        text = re.sub(r"\bi\b(?=$|\s|'(?:m|d|ll|ve)\b)", "I", seg.text)
+        if new_sentence:
+            text = text[0].upper() + text[1:]
+        is_last = k == len(segments) - 1
+        new_sentence = is_last or segments[k + 1].start - seg.end >= SENTENCE_PAUSE_SECONDS
+        end = "," if not new_sentence else "।" if "ऀ" <= text[-1] <= "ॿ" else "."
+        seg.text = text + end
+    return segments
+
+
+def transcribe_audio_file(audio_path: Path, wispr_text: str = "") -> tuple[list[TranscriptSegment], str]:
     """
-    Whisper invents phrases ("Thank you very much.", "Thanks for watching!")
-    over trailing silence or noise. Those segments show several weak signals
-    at once; a genuinely spoken phrase rarely shows more than one. Drop a
-    segment when at least two of these hold.
-    """
-    mean_word_prob = sum(word_probs) / len(word_probs) if word_probs else 1.0
-    signals = [
-        avg_logprob < -0.9,
-        no_speech_prob > 0.3,
-        mean_word_prob < 0.45,
-        duration > 0 and n_words / duration > 7.0,   # faster than humanly possible
-    ]
-    return sum(signals) >= 2
-
-
-def transcribe_audio_file(audio_path: Path) -> list[TranscriptSegment]:
-    """
-    Transcribe an audio file and return a list of timestamped segments.
-
-    Accepts any format faster-whisper / ffmpeg can decode: wav, mp3, ogg, m4a, webm.
-
-    Args:
-        audio_path: Path to the audio file on disk.
-
-    Returns:
-        List of TranscriptSegment ordered by start time.
+    Return (timestamped segments in order, "wispr" or "shruti").
 
     Raises:
         FileNotFoundError: if audio_path doesn't exist.
-        RuntimeError: if Whisper encounters an unrecoverable error.
     """
     if not audio_path.exists():
         raise FileNotFoundError(f"Audio file not found: {audio_path}")
 
-    model = _get_model()
-    log.info("Transcribing %s", audio_path.name)
-
-    segments_raw, info = model.transcribe(
-        str(audio_path),
-        beam_size=5,
-        word_timestamps=True,    # enables per-word timing for filler detection
-        vad_filter=True,         # skip non-speech regions
-        vad_parameters={"min_silence_duration_ms": 500},
-        # Whisper is trained on cleaned-up captions and silently drops "um",
-        # "uh", and repeats. Priming it with a disfluent prompt makes it
-        # transcribe them verbatim, which filler analysis depends on.
-        initial_prompt=_DISFLUENT_PROMPT,
-        condition_on_previous_text=False,
-    )
-
-    log.info(
-        "Detected language '%s' (confidence %.2f). Transcribing…",
-        info.language,
-        info.language_probability,
-    )
-
-    segments: list[TranscriptSegment] = []
-    for seg in segments_raw:
-        if is_likely_hallucination(
-            avg_logprob=seg.avg_logprob,
-            no_speech_prob=seg.no_speech_prob,
-            word_probs=[w.probability for w in (seg.words or [])],
-            n_words=len(seg.text.split()),
-            duration=seg.end - seg.start,
-        ):
-            log.info("Dropping likely hallucinated segment: %r", seg.text)
-            continue
-        # `segments_raw` is a generator — consume lazily
-        words = [
-            WordTiming(word=w.word.strip(), start=w.start, end=w.end, probability=w.probability)
-            for w in (seg.words or [])
-            if w.word.strip()
-        ]
-        segments.append(
-            TranscriptSegment(
-                text=seg.text.strip(),
-                start=seg.start,
-                end=seg.end,
-                confidence=seg.avg_logprob,   # log-prob; negative, higher=better
-                words=words,
-            )
-        )
-
-    log.info("Transcription complete: %d segments", len(segments))
-    return segments
+    audio = decode_audio(audio_path)
+    regions = speech_regions(audio)
+    if is_wispr_usable(wispr_text, regions):
+        segments, source = spread_text(wispr_text, regions), "wispr"
+    else:
+        segments, source = _read_with_shruti(audio, regions), "shruti"
+    log.info("Transcribed %s with %s: %d segments", audio_path.name, source, len(segments))
+    return segments, source
 
 
 def save_upload_to_temp(audio_bytes: bytes, suffix: str = ".wav") -> Path:

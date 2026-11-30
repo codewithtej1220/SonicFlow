@@ -17,7 +17,7 @@ class SpeakerType(str, enum.Enum):
 class Transcript(Base, TimestampedSoftDeleteMixin):
     """
     A single utterance/segment. Populated incrementally by the speech
-    pipeline (Whisper) during a live session, one row per recognized chunk,
+    pipeline during a live session, one row per recognized chunk,
     so the transcript can be replayed in order via `sequence`.
     """
 

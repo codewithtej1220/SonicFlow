@@ -130,5 +130,5 @@ src/
 Two reasonable directions: (a) the live capture screen — webcam/mic
 permissions UI and a placeholder feedback stream, which becomes real once
 the backend's speech/CV modules exist, or (b) those backend modules
-themselves (Whisper transcription + filler-word/clarity scoring), so there's
+themselves (transcription + filler-word/clarity scoring), so there's
 real data to capture. Let me know which.

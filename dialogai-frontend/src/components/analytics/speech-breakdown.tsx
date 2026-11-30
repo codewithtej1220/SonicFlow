@@ -33,6 +33,7 @@ export function SpeechBreakdown({ insights }: { insights: SessionInsights }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Pace" value={`${Math.round(sp.words_per_minute)}`} sub={`wpm · target ${lo}–${hi}`} tone={paceTone} />
         <Stat label="Fillers" value={`${sp.filler_count}`} sub={`${sp.fillers_per_minute.toFixed(1)}/min · aim ≤ ${tol}`} tone={fillerTone} />
+        {sp.slips_per_minute != null && <Stat label="Hindi slips" value={`${sp.bridges?.length ?? 0}`} sub={`${Math.round((sp.hindi_share ?? 0) * 100)}% of your words`} tone={sp.bridges?.length ? "flag" : "pulse"} />}
         <Stat label="Hedges" value={`${sp.hedge_count}`} sub={sp.repetition_count ? `${sp.repetition_count} repeated words` : "softening phrases"} tone={sp.hedge_count > 5 ? "signal" : "paper"} />
         <Stat label="Long pauses" value={`${sp.pauses.long_count}`} sub={sp.pauses.longest ? `longest ${sp.pauses.longest.toFixed(1)}s` : "none over 2s"} />
       </div>

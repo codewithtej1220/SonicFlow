@@ -10,6 +10,8 @@
 
 import type { LiveBody } from "@/hooks/use-body-analysis";
 import type { FillerHit } from "@/hooks/use-live-speech";
+import type { CoachLanguage } from "@/lib/coach-language";
+import { HINDI_TIPS, burstWords, recent } from "@/lib/live-coach-hi";
 
 export type AlertCategory =
   | "filler_words" | "speaking_pace" | "clarity" | "eye_contact" | "general"
@@ -23,6 +25,8 @@ export interface CoachAlert {
   severity: AlertSeverity;
   title: string;
   message: string;
+  /** Always English: it goes into the English report, and the PDF font has no Hindi. */
+  reportText: string;
   t: number;
 }
 
@@ -55,10 +59,9 @@ interface Rule {
   message: string | ((c: CoachContext) => string);
 }
 
-const recent = (hits: FillerHit[], t: number, window: number) => hits.filter((h) => t - h.t <= window);
 const face = (c: CoachContext) => c.body !== null && c.body.facePresent;
 
-export const RULES: Rule[] = [
+export const RULES = [
   // ---- Framing ----
   {
     id: "out_of_frame", category: "body_language", severity: "warning", holdMs: 1500, cooldownMs: 15000,
@@ -166,10 +169,7 @@ export const RULES: Rule[] = [
     id: "filler_burst", category: "filler_words", severity: "warning", holdMs: 0, cooldownMs: 15000,
     when: (c) => recent(c.fillers, c.t, 15).length >= 3,
     title: "Filler words piling up",
-    message: (c) => {
-      const words = [...new Set(recent(c.fillers, c.t, 15).map((f) => `"${f.word}"`))].slice(0, 3).join(", ");
-      return `${words} — pause silently instead. A beat of silence sounds confident.`;
-    },
+    message: (c) => `${burstWords(c)} — pause silently instead. A beat of silence sounds confident.`,
   },
   {
     id: "filler_rate", category: "filler_words", severity: "warning", holdMs: 0, cooldownMs: 60000, after: 60,
@@ -221,7 +221,9 @@ export const RULES: Rule[] = [
     title: "Clean delivery",
     message: "No filler words in the last minute — keep it up.",
   },
-];
+] as const satisfies readonly Rule[];
+
+export type RuleId = (typeof RULES)[number]["id"];
 
 /** Stateful evaluator: tracks hold timers and cooldowns per rule. */
 export class LiveCoach {
@@ -229,9 +231,10 @@ export class LiveCoach {
   private lastFired = new Map<string, number>();
   private nextId = 1;
 
-  evaluate(c: CoachContext, nowMs: number): CoachAlert[] {
+  evaluate(c: CoachContext, nowMs: number, language: CoachLanguage = "en"): CoachAlert[] {
+    const resolve = (text: Rule["message"]) => (typeof text === "function" ? text(c) : text);
     const fired: CoachAlert[] = [];
-    for (const r of RULES) {
+    for (const r of RULES as readonly (Rule & { id: RuleId })[]) {
       if (c.t < (r.after ?? 0)) { this.since.delete(r.id); continue; }
       let active = false;
       try { active = r.when(c); } catch { active = false; }
@@ -243,13 +246,15 @@ export class LiveCoach {
       if (last !== undefined && nowMs - last < r.cooldownMs) continue;
       this.lastFired.set(r.id, nowMs);
       this.since.delete(r.id);
+      const shown = language === "hi" ? HINDI_TIPS[r.id] : r;
       fired.push({
         id: this.nextId++,
         ruleId: r.id,
         category: r.category,
         severity: r.severity,
-        title: typeof r.title === "function" ? r.title(c) : r.title,
-        message: typeof r.message === "function" ? r.message(c) : r.message,
+        title: resolve(shown.title),
+        message: resolve(shown.message),
+        reportText: `${resolve(r.title)}: ${resolve(r.message)}`,
         t: c.t,
       });
     }

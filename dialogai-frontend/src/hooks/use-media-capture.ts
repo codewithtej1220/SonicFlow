@@ -6,7 +6,7 @@
  * The same MediaStream feeds:
  *   - the webcam preview <video> (and through it, MediaPipe analysis)
  *   - a Web Audio analyser for the live waveform, volume, and speaking state
- *   - an audio-only MediaRecorder (uploaded for Whisper transcription)
+ *   - an audio-only MediaRecorder (uploaded for transcription and timing)
  *   - an audio+video MediaRecorder (uploaded for playback with markers)
  *
  * Opening the devices once (instead of once per consumer) avoids "device in

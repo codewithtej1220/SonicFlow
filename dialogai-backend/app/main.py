@@ -3,13 +3,24 @@ DialogAI backend entrypoint.
 
 Run locally with:  uvicorn app.main:app --reload
 """
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import api_router
 from app.config import settings
+from app.intelligence.speech.transcriber import warm_up
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    warm_up()
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.APP_NAME,
     description="Real-time communication intelligence platform — backend API",
     version="0.1.0",

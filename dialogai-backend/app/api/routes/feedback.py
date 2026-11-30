@@ -18,6 +18,7 @@ from fastapi import (
     BackgroundTasks,
     Depends,
     File,
+    Form,
     HTTPException,
     UploadFile,
     WebSocket,
@@ -52,6 +53,7 @@ async def upload_audio(
     background_tasks: BackgroundTasks,
     audio: UploadFile = File(...),
     video: UploadFile | None = File(None),
+    wispr_text: str = Form("", max_length=100000),   # what Wispr Flow typed during the run, if it was used
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -151,6 +153,7 @@ async def upload_audio(
         audio_path=tmp_path,
         scenario_name=scenario_name,
         scenario_type=scenario_type,
+        wispr_text=wispr_text,
     )
 
     return {
@@ -166,6 +169,7 @@ def _run_analysis_background(
     audio_path: Path,
     scenario_name: str,
     scenario_type: str | None = None,
+    wispr_text: str = "",
 ) -> None:
     """Background worker: transcribe, analyse, persist, clean up temp file."""
     db = SessionLocal()
@@ -174,7 +178,7 @@ def _run_analysis_background(
         if session is not None:
             session.analysis_status = "processing"
             db.commit()
-        segments = transcribe_audio_file(audio_path)
+        segments, source = transcribe_audio_file(audio_path, wispr_text)
         run_session_analysis(
             session_id=session_id,
             segments=segments,
@@ -182,6 +186,7 @@ def _run_analysis_background(
             scenario_name=scenario_name,
             scenario_type=scenario_type,
             audio_path=audio_path,
+            transcript_source=source,
         )
     except Exception as e:  # noqa: BLE001
         log.exception("Background analysis failed for session %s", session_id)

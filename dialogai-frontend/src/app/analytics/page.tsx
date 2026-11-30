@@ -21,6 +21,7 @@ import type { SessionAnalytics } from "@/lib/types";
 const metrics = [
   { key: "fillers_per_min", label: "Fillers / min", unit: "fillers/min", precision: 1 },
   { key: "wpm", label: "Pace", unit: "wpm", precision: 0 },
+  { key: "slips_per_min", label: "Hindi slips / min", unit: "slips/min", precision: 1 },
   { key: "gap_percent", label: "Transcript gap", unit: "%", precision: 0 },
 ] as const;
 type Metric = (typeof metrics)[number];

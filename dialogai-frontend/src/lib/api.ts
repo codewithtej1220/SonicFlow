@@ -214,13 +214,14 @@ export const analyticsApi = {
       });
   },
 
-  uploadAudio: (sessionId: string, blob: Blob, videoBlob?: Blob | null) => {
+  uploadAudio: (sessionId: string, blob: Blob, videoBlob?: Blob | null, wisprText?: string) => {
     const token = getAccessToken();
     if (!token) throw new Error("Not authenticated - please log in again");
 
     const form = new FormData();
     const ext = blob.type.includes("mp4") ? "mp4" : blob.type.includes("ogg") ? "ogg" : "webm";
     form.append("audio", blob, `session.${ext}`);
+    if (wisprText) form.append("wispr_text", wisprText);
     if (videoBlob && videoBlob.size > 0) {
       form.append("video", videoBlob, "session-video.webm");
     }
@@ -269,6 +270,7 @@ export interface PracticeAttempt {
   finished_at?: string | null;
   fillers_per_min: number | null;
   wpm: number | null;
+  slips_per_min: number | null;
   gap_percent: number | null;
   badges: PracticeBadge[];
 }

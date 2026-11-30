@@ -77,7 +77,7 @@ export default function DemoPage() {
   }
 
   const tip: CoachAlert | undefined = tipId != null ? {
-    id: tipId, ruleId: "too_fast", category: "speaking_pace", severity: "warning",
+    id: tipId, ruleId: "too_fast", reportText: "", category: "speaking_pace", severity: "warning",
     title: "Slow down", message: "Leave a short pause after your first point. Give your listener a moment to follow.", t: 0,
   } : undefined;
   const xp = earnedScenarioXp(scenario.type, "done");

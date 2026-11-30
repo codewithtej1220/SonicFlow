@@ -331,16 +331,3 @@ def test_pipeline_marks_failed_on_silence(tmp_path):
     s = db.get(CommunicationSession, session.id)
     assert s.analysis_status == "failed"
     assert "No speech" in s.analysis_error
-
-
-class TestHallucinationFilter:
-    def test_trailing_thank_you_dropped(self):
-        from app.intelligence.speech.transcriber import is_likely_hallucination
-        # Measured from a real faster-whisper run over trailing silence.
-        assert is_likely_hallucination(-1.17, 0.426, [0.4, 0.01, 0.97, 0.2, 0.99][-4:], 4, 0.3)
-
-    def test_real_speech_kept(self):
-        from app.intelligence.speech.transcriber import is_likely_hallucination
-        assert not is_likely_hallucination(-0.07, 0.008, [0.99] * 40, 60, 22.3)
-        # A genuinely spoken "Thank you very much" at the end of a talk.
-        assert not is_likely_hallucination(-0.25, 0.05, [0.9, 0.95, 0.9, 0.97], 4, 1.4)

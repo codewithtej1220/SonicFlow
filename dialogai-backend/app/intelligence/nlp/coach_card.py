@@ -26,7 +26,7 @@ _TEXT: dict[str, dict[str, str]] = {
     },
     "agenda": {
         "en": "Say your points up front: start with \"Today I'll cover three things\".",
-        "hi": "शुरुआत में ही अपने पॉइंट बताएं: \"आज मैं तीन बातें बताऊंगा\" से शुरू करें।",
+        "hi": "शुरुआत में ही अपने पॉइंट बताएं: \"आज हम तीन बातें देखेंगे\" से शुरू करें।",
     },
     "bridges": {
         "en": "You switched to Hindi {times}. Practise those lines in English.",
@@ -40,6 +40,16 @@ _TEXT: dict[str, dict[str, str]] = {
         "en": "Great run. Keep it up and try a harder topic next time.",
         "hi": "बहुत बढ़िया। ऐसे ही करते रहें और अगली बार कठिन टॉपिक लें।",
     },
+}
+
+# In Hindi mode Quill says what to repeat in Hindi; the English lines stay out of its tip.
+_TRY_HI: dict[str, str] = {
+    "fillers": "वही बात फिर से बोलें। जहां फ़िलर आए, वहां एक पल चुप रहें।",
+    "fast": "अपना पहला वाक्य फिर से, आराम से बोलें।",
+    "slow": "अपना पहला वाक्य फिर से, थोड़ी तेज़ी से बोलें।",
+    "agenda": "अपनी शुरुआत फिर से बोलें और तीनों पॉइंट पहले ही बता दें।",
+    "bridges": "जिन लाइनों में हिंदी आई, उन्हें अंग्रेज़ी में दोहराएं।",
+    "eye_contact": "अपना पहला वाक्य कैमरे की तरफ़ देखकर फिर से बोलें।",
 }
 
 
@@ -80,7 +90,9 @@ def _issues(data: dict) -> list[tuple[float, str, dict]]:
 
     bridges = speech.get("bridges") or []
     if bridges:
-        out.append((0.3 + 0.1 * len(bridges), "bridges", {"n": len(bridges), "times": _times(len(bridges))}))
+        # A talk that is largely in Hindi matters more than a few fillers.
+        weight = 0.3 + 0.1 * len(bridges) + 2 * (speech.get("hindi_share") or 0.0)
+        out.append((weight, "bridges", {"n": len(bridges), "times": _times(len(bridges))}))
 
     eye = (data.get("body") or {}).get("eye_contact_rate")
     if eye is not None and eye < EYE_CONTACT_FIX_BELOW:
@@ -109,7 +121,7 @@ def one_fix(data: dict, lang: str = "en") -> dict:
     return {
         "issue": issue,
         "fix_text": _TEXT[issue][lang].format(**values),
-        "try_sentence": None if issue == "none" else _try_sentence(issue, data),
+        "try_sentence": _TRY_HI.get(issue) if lang == "hi" else None if issue == "none" else _try_sentence(issue, data),
         "language": lang,
     }
 

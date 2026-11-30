@@ -1,5 +1,5 @@
 """
-Speech analytics — operates on the text output of the Whisper transcriber.
+Speech analytics — operates on the text output of the transcriber.
 
 No external calls. Pure text/timing analysis, fully unit-testable without
 a model or database.
@@ -8,7 +8,7 @@ What it measures:
   - Fillers, hedges, repetitions (context-aware, see fillers.py)
   - Overall WPM, articulation rate (WPM excluding pauses), and a per-window
     pace timeline so we can say *when* the speaker rushed or dragged
-  - Pauses between words (when Whisper word timings are available) or
+  - Pauses between words (when word timings are available) or
     between segments (fallback)
   - Filler bursts: clusters of fillers in a short window, which usually mark
     the moments the speaker lost their thread
@@ -44,7 +44,7 @@ PAUSE_THRESHOLD_SECONDS = 1.5
 # Between individual words, a shorter gap is already a noticeable pause.
 WORD_PAUSE_THRESHOLD_SECONDS = 1.0
 
-# Whisper word probability below this: shown greyed out as "unclear", not scored.
+# Word probability below this (only some transcribers give one): shown greyed out as "unclear", not scored.
 UNCLEAR_WORD_PROBABILITY = 0.6
 
 PACE_WINDOW_SECONDS = 15.0
@@ -124,7 +124,7 @@ def analyse_speech(
 
 
 def _find_unclear_words(segments: list[TranscriptSegment], word_times: dict[int, float]) -> list[UnclearWord]:
-    """Words Whisper heard with low probability. Only where its word list lines up with the text."""
+    """Words heard with low probability. Only where its word list lines up with the text."""
     out: list[UnclearWord] = []
     idx = 0
     for seg in segments:
@@ -167,7 +167,7 @@ def _build_word_timestamp_map(
     """
     Map each word index in the joined transcript to a timestamp.
 
-    Uses Whisper's per-word timings when they line up with the segment text;
+    Uses per-word timings when they line up with the segment text;
     otherwise interpolates linearly across the segment by character offset,
     which is far closer than assigning every word the segment mid-point.
     """
@@ -337,6 +337,25 @@ def generate_speech_feedback(analysis: SpeechAnalysis) -> list[dict]:
                        "This is where you lost your thread — pause and regroup instead.",
             "timestamp_offset": start,
         })
+
+    # --- Hindi slips: the total, then each one at its timestamp ---
+    if analysis.bridges:
+        n = len(analysis.bridges)
+        events.append({
+            "category": "clarity",
+            "severity": "warning",
+            "message": f"You switched to Hindi {'once' if n == 1 else f'{n} times'} "
+                       f"({analysis.hindi_share * 100:.0f}% of your words). This lowers your Clarity score.",
+            "timestamp_offset": 0.0,
+        })
+        for b in analysis.bridges[:10]:
+            quote = b.original if len(b.original) <= 120 else b.original[:117] + "…"
+            events.append({
+                "category": "clarity",
+                "severity": "warning",
+                "message": f"Switched to Hindi: “{quote}” Try this line in English.",
+                "timestamp_offset": b.timestamp,
+            })
 
     # --- Hedging language ---
     if len(analysis.hedge_occurrences) >= 4:

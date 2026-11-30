@@ -106,6 +106,7 @@ def test_feedback_and_progress_after_analysis(monkeypatch):
     solar = client.get("/coach/progress", params={"topic": "solar energy"}, headers=headers).json()["attempts"]
     assert [a["session_id"] for a in solar] == [second["id"]]
     assert set(solar[0]["badges"]) == set(fb["badges"])
+    assert solar[0]["slips_per_min"] is None   # analysed before slips were counted, so not a perfect 0
     assert solar[0]["finished_at"].endswith("+00:00")
 
 
@@ -132,7 +133,7 @@ def test_corrected_transcript_then_compare(monkeypatch):
     assert "".join(p["said"] for p in parts) == "Um, solar is cheap. it is, you know, clean."
     assert [p["said"].strip() for p in parts if p["kind"] == "filler"] == ["Um,", "you know,"]
 
-    # Once analysed, words Whisper wasn't sure about aren't counted ("you" is word 6).
+    # Once analysed, words the transcriber wasn't sure about aren't counted ("you" is word 6).
     _add_insight(sid, _speech(2.0, 140, unclear_words=[{"word": "you", "position": 6, "timestamp": 1.0, "probability": 0.4}]))
     parts = client.post(f"/coach/said-vs-meant/{sid}", json={"clean_text": r["text"]}, headers=headers).json()["parts"]
     assert [p["said"].strip() for p in parts if p["kind"] == "filler"] == ["Um,"]
@@ -141,6 +142,32 @@ def test_corrected_transcript_then_compare(monkeypatch):
     tokens = client.post("/auth/login", json={"email": "b@example.com", "password": "s3cret-pass"}).json()
     other = client.get(f"/coach/corrected/{sid}", headers={"Authorization": f"Bearer {tokens['access_token']}"})
     assert other.status_code in (403, 404)   # someone else's recording
+
+
+def test_progress_includes_hindi_slips(monkeypatch):
+    client = _client(monkeypatch)
+    headers = _login(client)
+    sid = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()["id"]
+    _add_insight(sid, _speech(2.0, 140, slips_per_minute=1.5))
+    assert client.get("/coach/progress", headers=headers).json()["attempts"][0]["slips_per_min"] == 1.5
+
+
+def test_upload_passes_the_wispr_text_to_the_transcriber(monkeypatch):
+    from app.api.routes import feedback
+
+    client = _client(monkeypatch)
+    headers = _login(client)
+    sid = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()["id"]
+    client.post(f"/sessions/{sid}/start", headers=headers)
+    client.post(f"/sessions/{sid}/end", headers=headers)
+    seen = []
+    monkeypatch.setattr(feedback, "_run_analysis_background",
+                        lambda **kw: (seen.append(kw["wispr_text"]), kw["audio_path"].unlink()))
+    for form in ({"wispr_text": "Yeh bahut accha hai."}, {}):
+        r = client.post(f"/feedback/upload/{sid}", headers=headers, data=form,
+                        files={"audio": ("a.webm", b"x" * 2000, "audio/webm;codecs=opus")})
+        assert r.status_code == 202
+    assert seen == ["Yeh bahut accha hai.", ""]
 
 
 def test_session_times_say_they_are_utc(monkeypatch):

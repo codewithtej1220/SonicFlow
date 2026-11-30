@@ -2,8 +2,7 @@
 Prosody (voice) analysis from the raw audio signal.
 
 Text alone can't tell a monotone reader from an engaging speaker. This module
-decodes the recording (via faster-whisper's bundled PyAV decoder, so no extra
-dependency) and measures:
+decodes the recording and measures:
 
   - Pitch variability: std-dev of the fundamental frequency in semitones.
     < ~2 st reads as monotone; 3-6 st is lively conversational speech.
@@ -21,13 +20,11 @@ from pathlib import Path
 
 import numpy as np
 
+from app.intelligence.speech.audio import FRAME, HOP, SR, decode_audio, frame_levels, frame_signal
 from app.intelligence.types import ProsodyAnalysis, TranscriptSegment
 
 log = logging.getLogger(__name__)
 
-SR = 16000
-FRAME = 640          # 40 ms
-HOP = 320            # 20 ms
 F0_MIN, F0_MAX = 75.0, 400.0
 MONOTONE_ST = 2.0
 QUIET_DBFS = -38.0
@@ -39,8 +36,7 @@ def analyse_prosody(
 ) -> ProsodyAnalysis | None:
     """Return ProsodyAnalysis, or None if the audio can't be decoded/analysed."""
     try:
-        from faster_whisper.audio import decode_audio
-        audio = decode_audio(str(audio_path), sampling_rate=SR)
+        audio = decode_audio(audio_path)
     except Exception as e:  # noqa: BLE001
         log.warning("Prosody: could not decode audio (%s)", e)
         return None
@@ -58,15 +54,8 @@ def analyse_signal(
     if audio.size < FRAME * 10:
         return None
 
-    frames = _frame(audio)
-    rms = np.sqrt(np.mean(frames ** 2, axis=1) + 1e-12)
-    db = 20 * np.log10(rms + 1e-9)
-
-    # Energy gate: voiced frames sit well above the noise floor. The floor is
-    # estimated from the quietest frames, but capped relative to the loudest
-    # ones — otherwise a recording with no silences would gate out its own speech.
-    threshold = min(np.percentile(db, 15) + 10.0, np.percentile(db, 95) - 15.0)
-    voiced = db > max(threshold, -55.0)
+    frames = frame_signal(audio)
+    db, voiced = frame_levels(frames)
     if voiced.sum() < 25:
         return None
 
@@ -115,12 +104,6 @@ def analyse_signal(
         is_quiet=bool(quiet),
         expressiveness_score=round(float(np.clip(expressiveness, 0, 100)), 1),
     )
-
-
-def _frame(audio: np.ndarray) -> np.ndarray:
-    n = 1 + (audio.size - FRAME) // HOP
-    idx = np.arange(FRAME)[None, :] + HOP * np.arange(n)[:, None]
-    return audio[idx]
 
 
 def _pitch_track(frames: np.ndarray) -> np.ndarray:

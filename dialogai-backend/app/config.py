@@ -50,9 +50,8 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = "gpt-4o-mini"
 
     # --- Speech ---
-    # "tiny" is fastest but misses words; "base" is a good accuracy/speed
-    # balance on CPU; "small" helps with accented speech.
-    WHISPER_MODEL: str = "base"
+    # Folder with Shruti's model files. If it's missing, they download on first use.
+    SHRUTI_MODEL_DIR: str = "/models/shruti"
     # Pitch/volume analysis of the raw audio. Disable on very slow hosts.
     ENABLE_PROSODY: bool = True
 

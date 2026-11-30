@@ -3,8 +3,8 @@ Context-aware disfluency detection.
 
 A plain regex over "like|right|actually|so" flags far too much: "I'd like to",
 "the right answer", "it's so good" are not fillers. This module walks the
-transcript token-by-token and uses punctuation (Whisper emits commas and
-sentence breaks) plus the neighbouring words to decide whether each candidate
+transcript token-by-token and uses punctuation (commas and sentence
+breaks) plus the neighbouring words to decide whether each candidate
 is being used as a filler.
 
 Every hit is tagged with a kind:

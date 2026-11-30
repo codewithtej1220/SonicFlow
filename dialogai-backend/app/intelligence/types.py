@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, field
 
 @dataclass
 class WordTiming:
-    """One Whisper word with its own start/end time (word_timestamps=True)."""
+    """One word with its own start/end time, for transcribers that give them."""
     word: str
     start: float
     end: float
@@ -17,7 +17,7 @@ class WordTiming:
 
 @dataclass
 class TranscriptSegment:
-    """One Whisper output chunk — a time-stamped fragment of speech."""
+    """One time-stamped stretch of speech."""
     text: str
     start: float   # seconds from session start
     end: float
@@ -45,7 +45,7 @@ class FillerOccurrence:
 
 @dataclass
 class UnclearWord:
-    """A word Whisper wasn't sure it heard right (low word probability)."""
+    """A word the transcriber wasn't sure it heard right (low word probability)."""
     word: str
     position: int   # word index in the full transcript
     timestamp: float
@@ -59,6 +59,8 @@ class Bridge:
     kind: str                     # "mixed" (Hinglish) | "hindi"
     hints: dict[str, str] = field(default_factory=dict)   # Hindi word -> English hint
     english: str | None = None    # set only when the optional LLM is on
+    hindi_words: int = 0          # how many of its words are Hindi
+    timestamp: float = 0.0
 
 
 @dataclass
@@ -125,6 +127,17 @@ class SpeechAnalysis:
         if self.duration_seconds <= 0:
             return 0.0
         return round(self.filler_count / (self.duration_seconds / 60.0), 2)
+
+    @property
+    def slips_per_minute(self) -> float:
+        if self.duration_seconds <= 0:
+            return 0.0
+        return round(len(self.bridges) / (self.duration_seconds / 60.0), 2)
+
+    @property
+    def hindi_share(self) -> float:
+        """Share of all the words that are Hindi, 0-1."""
+        return round(sum(b.hindi_words for b in self.bridges) / self.total_words, 3) if self.total_words else 0.0
 
     def filler_breakdown(self) -> dict[str, int]:
         from collections import Counter

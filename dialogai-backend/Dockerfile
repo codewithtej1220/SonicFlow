@@ -9,11 +9,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
-# Download the Whisper model at build time so the first transcription
-# doesn't stall (or fail offline) on the judge's machine.
-ARG WHISPER_MODEL=base
-ENV WHISPER_MODEL=${WHISPER_MODEL}
-RUN python -c "import os; from faster_whisper import WhisperModel; WhisperModel(os.environ['WHISPER_MODEL'], device='cpu', compute_type='int8')"
+# Download Shruti's Hindi and English model (about 32 MB, Apache-2.0) at build
+# time, pinned to one revision, so transcription works offline.
+RUN python -c "from huggingface_hub import snapshot_download as d; d('udgamlabs/Shruti-ONNX', revision='77a3b4cdb7e3c80e7ba4dc814853c8474788df97', allow_patterns=['hi/onnx/*', 'LICENSE', 'NOTICE'], local_dir='/models/shruti')"
 
 COPY . .
 RUN mkdir -p /app/data /app/videos

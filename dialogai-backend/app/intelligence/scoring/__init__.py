@@ -21,6 +21,11 @@ from app.intelligence.types import BodyLanguageAnalysis, NLPAnalysis, SessionSco
 _DEFAULT_WEIGHTS = {"clarity": 0.35, "confidence": 0.25, "engagement": 0.25, "pace": 0.15}
 
 
+def language_penalty(speech: SpeechAnalysis) -> float:
+    """Clarity points lost for Hindi slips: 2 for each slip plus 0.4 for each 1% of Hindi words, up to 30."""
+    return min(2.0 * len(speech.bridges) + 40.0 * speech.hindi_share, 30.0)
+
+
 def compute_scores(
     speech: SpeechAnalysis,
     nlp: NLPAnalysis,
@@ -41,7 +46,7 @@ def compute_scores(
         has_engagement:   False when no CV data exists — engagement is then
                           excluded from the overall composite.
     """
-    clarity = _clamp(nlp.clarity_score)
+    clarity = _clamp(nlp.clarity_score - language_penalty(speech))
     confidence = _compute_confidence_proxy(speech, body)
     engagement = _clamp(body.engagement_score if body else engagement_score)
     pace = _pace_score(speech.words_per_minute, speech.ideal_wpm_range)
@@ -175,6 +180,10 @@ def score_summary_text(
 
     if scores.filler_word_count == 0:
         strengths.append("No filler words — clean delivery.")
+
+    if speech and speech.bridges:
+        weaknesses.append(f"Switched to Hindi ({len(speech.bridges)} in total, {speech.hindi_share * 100:.0f}% of words).")
+        recommendations.append("Practise the lines where you switched to Hindi in English.")
 
     wpm = scores.words_per_minute
     lo, hi = speech.ideal_wpm_range if speech else (110.0, 170.0)

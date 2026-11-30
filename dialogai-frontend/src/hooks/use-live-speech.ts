@@ -8,8 +8,8 @@
  * still works; fillers are then counted only in the post-session analysis.
  *
  * Note: browser recognisers usually drop "um"/"uh", so live counts focus on
- * verbal fillers ("like", "you know", "basically"…). Whisper, primed to keep
- * disfluencies, catches the vocal ones after the session.
+ * verbal fillers ("like", "you know", "basically"…). The transcript analysed
+ * after the session can include the vocal ones too.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -129,7 +129,7 @@ export function useLiveSpeech(): LiveSpeechState {
     const rec: AnyRecognition = new Ctor();
     rec.continuous = true;
     rec.interimResults = true;
-    rec.lang = navigator.language || "en-US";
+    rec.lang = "en-IN";
     rec.maxAlternatives = 1;
 
     rec.onresult = (event: AnyRecognition) => {

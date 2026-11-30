@@ -1,4 +1,6 @@
 """One fix, structure and badges, built from insight JSON (no model, DB or network)."""
+import re
+
 from app.intelligence.nlp.coach_card import badges, one_fix, structure
 
 
@@ -30,7 +32,24 @@ def test_agenda_fix_uses_keywords_and_hindi_text():
     fix = one_fix(_data(agenda=25.0, keywords=["cost", "efficiency", "storage"]), lang="hi")
     assert fix["issue"] == "agenda" and fix["language"] == "hi"
     assert fix["fix_text"].startswith("शुरुआत में")
-    assert fix["try_sentence"] == "Today I'll cover three points: cost, efficiency and storage."
+    english = one_fix(_data(agenda=25.0, keywords=["cost", "efficiency", "storage"]))
+    assert english["try_sentence"] == "Today I'll cover three points: cost, efficiency and storage."
+
+
+def test_hindi_tips_have_no_english_in_them():
+    bridge = {"original": "Ye sasta hai.", "english": "This is cheap."}
+    rewrite = [{"improved": "Solar panels save money."}]
+    cases = {
+        "fillers": _data(fpm=9.0, rewrites=rewrite), "fast": _data(wpm=190, rewrites=rewrite),
+        "slow": _data(wpm=90, rewrites=rewrite), "agenda": _data(agenda=25.0),
+        "bridges": _data(bridges=[bridge]), "eye_contact": _data(eye=0.3, rewrites=rewrite), "none": _data(),
+    }
+    for issue, data in cases.items():
+        fix = one_fix(data, lang="hi")
+        assert fix["issue"] == issue
+        text = fix["fix_text"].replace('"like"', "")   # the speaker's own filler word stays as they said it
+        assert not re.search("[A-Za-z]", text + (fix["try_sentence"] or "")), fix
+        assert (fix["try_sentence"] is None) == (issue == "none")
 
 
 def test_bridge_fix_and_clean_run():
@@ -38,6 +57,13 @@ def test_bridge_fix_and_clean_run():
     assert one_fix(_data(bridges=[bridge]))["try_sentence"] == "This is very cheap."
     clean = one_fix(_data())
     assert clean["issue"] == "none" and clean["try_sentence"] is None
+
+
+def test_a_mostly_hindi_talk_beats_a_few_fillers():
+    data = _data(fpm=6.2, bridges=[{"original": "Ye sasta hai.", "english": None}] * 3)
+    assert one_fix(data)["issue"] == "fillers"
+    data["speech"]["hindi_share"] = 0.34
+    assert one_fix(data)["issue"] == "bridges"
 
 
 def test_structure():

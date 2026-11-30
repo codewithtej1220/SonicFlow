@@ -1,6 +1,6 @@
 """
-Said vs meant: compare what the speaker said (raw Whisper transcript, every
-filler kept) with what they meant (the corrected text, which they can edit).
+Said vs meant: compare what the speaker said (the raw transcript, fillers
+kept) with what they meant (the corrected text, which they can edit).
 
 The gap is the share of spoken words that didn't survive into the corrected
 version: fillers, repeats, false starts. Watching it shrink across attempts
@@ -54,7 +54,7 @@ def _filler_words(text: str, starts: list[int], unclear: set[int]) -> dict[int, 
 
 
 def compare(raw_text: str, clean_text: str, unclear: set[int] = frozenset()) -> SaidVsMeant:
-    """`unclear` holds the positions in raw_text.split() of words Whisper wasn't sure about."""
+    """`unclear` holds the positions in raw_text.split() of words the transcriber wasn't sure about."""
     raw, starts, said = _words(raw_text)
     clean, _, meant = _words(clean_text)
     if not raw:

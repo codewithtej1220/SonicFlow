@@ -5,7 +5,7 @@ Coaching endpoints added for the Round 2 prototype.
   GET  /coach/corrected/{id}           what you meant: the session's transcript, corrected
   POST /coach/said-vs-meant/{id}       said vs meant, every change marked; saves the gap and topic
   GET  /coach/feedback/{id}?lang=en    one fix, try sentence, structure, bridges, unclear words, badges
-  GET  /coach/progress?topic=          per-attempt fillers/min, pace and gap
+  GET  /coach/progress?topic=          per-attempt fillers/min, pace, Hindi slips/min and gap
 
 Feedback and progress read the analysed session's insight JSON, so they need no key.
 """
@@ -166,6 +166,8 @@ def progress(
             "finished_at": finished_at.isoformat() if finished_at else None,
             "fillers_per_min": speech.get("fillers_per_minute"),
             "wpm": speech.get("words_per_minute"),
+            # None for recordings made before slips were counted; 0 would look like a perfect run.
+            "slips_per_min": speech.get("slips_per_minute"),
             "gap_percent": coach.get("gap_percent"),
             "badges": badges(data, previous),
         })
