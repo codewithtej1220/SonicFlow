@@ -6,8 +6,6 @@ and persists the results.
 The endpoint returns immediately (202 Accepted) while analysis runs in a
 FastAPI BackgroundTask. For long recordings in production, replace
 BackgroundTasks with Celery/ARQ to avoid blocking a worker thread.
-
-/feedback/live — WebSocket endpoint for real-time feedback streaming.
 """
 import logging
 import uuid
@@ -21,8 +19,6 @@ from fastapi import (
     Form,
     HTTPException,
     UploadFile,
-    WebSocket,
-    WebSocketDisconnect,
     status,
 )
 from fastapi.responses import FileResponse
@@ -203,40 +199,19 @@ def _run_analysis_background(
             pass
 
 
-# ---------------------------------------------------------------------------
-# WebSocket — live feedback stream
-# ---------------------------------------------------------------------------
-
-class LiveFeedbackManager:
-    """
-    Tracks active WebSocket connections per session so the background
-    analysis pipeline can push events to the browser as they arrive.
-
-    Currently in-process (single-instance). Replace connections dict with
-    a Redis pub/sub channel keyed by session_id for multi-instance deploys.
-    """
-
-    def __init__(self):
-        self._connections: dict[str, list[WebSocket]] = {}
-
-    async def connect(self, session_id: str, ws: WebSocket) -> None:
-        await ws.accept()
-        self._connections.setdefault(session_id, []).append(ws)
-
-    def disconnect(self, session_id: str, ws: WebSocket) -> None:
-        conns = self._connections.get(session_id, [])
-        if ws in conns:
-            conns.remove(ws)
-
-    async def broadcast(self, session_id: str, message: dict) -> None:
-        for ws in list(self._connections.get(session_id, [])):
-            try:
-                await ws.send_json(message)
-            except Exception:  # noqa: BLE001
-                self.disconnect(session_id, ws)
-
-
-feedback_manager = LiveFeedbackManager()
+def fail_interrupted_analyses() -> None:
+    """Run at startup. Analyses don't survive a restart, and their results page would wait forever."""
+    db = SessionLocal()
+    try:
+        db.query(CommunicationSession).filter(
+            CommunicationSession.analysis_status.in_(("pending", "processing"))
+        ).update({
+            "analysis_status": "failed",
+            "analysis_error": "SonicFlow restarted before this analysis finished. Please record this practice again.",
+        })
+        db.commit()
+    finally:
+        db.close()
 
 
 @router.get("/video/{session_id}")
@@ -265,26 +240,3 @@ async def get_session_video(
         media_type="video/webm",
         filename=f"session-{str(session_id)[:8]}.webm"
     )
-
-
-@router.websocket("/live/{session_id}")
-async def live_feedback_ws(
-    session_id: str,
-    websocket: WebSocket,
-) -> None:
-    """
-    WebSocket endpoint. The frontend connects here after starting a session.
-    The analysis pipeline (or future real-time audio streaming module) calls
-    feedback_manager.broadcast() to push events to all connected clients.
-
-    Authentication: pass JWT as query param `?token=<access_token>` since
-    WebSocket upgrade requests can't carry Authorization headers.
-    Token verification is a TODO for Phase 4 (currently open for simplicity).
-    """
-    await feedback_manager.connect(session_id, websocket)
-    try:
-        # Keep the connection open until the client disconnects
-        while True:
-            await websocket.receive_text()   # heartbeat / ack from client
-    except WebSocketDisconnect:
-        feedback_manager.disconnect(session_id, websocket)

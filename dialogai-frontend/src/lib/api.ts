@@ -72,33 +72,29 @@ interface RequestOptions {
   method?: string;
   body?: unknown;
   auth?: boolean;
-  /** Internal: prevents infinite retry loops on the refresh call itself. */
-  _isRetry?: boolean;
+}
+
+/** fetch with the login attached. An expired login is renewed once, then the request is sent again. */
+export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = () => {
+    const token = getAccessToken();
+    return fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: { ...init.headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  };
+  const res = await send();
+  return res.status === 401 && (await tryRefresh()) ? send() : res;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, auth = true, _isRetry = false } = options;
-
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (auth) {
-    const token = getAccessToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
-
-  const url = `${API_URL}${path}`;
-
-  const res = await fetch(url, {
+  const { method = "GET", body, auth = true } = options;
+  const init: RequestInit = {
     method,
-    headers,
+    headers: { "Content-Type": "application/json" },
     body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-
-  if (res.status === 401 && auth && !_isRetry && getRefreshToken()) {
-    const refreshed = await tryRefresh();
-    if (refreshed) {
-      return request<T>(path, { ...options, _isRetry: true });
-    }
-  }
+  };
+  const res = auth ? await authFetch(path, init) : await fetch(`${API_URL}${path}`, init);
 
   if (!res.ok) {
     await parseError(res);
@@ -108,7 +104,15 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return (await res.json()) as T;
 }
 
-async function tryRefresh(): Promise<boolean> {
+let refreshing: Promise<boolean> | null = null;
+
+/** Requests that fail together share one renewal. */
+function tryRefresh(): Promise<boolean> {
+  refreshing ??= renewLogin().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+async function renewLogin(): Promise<boolean> {
   const refreshToken = getRefreshToken();
   if (!refreshToken) return false;
   try {
@@ -118,16 +122,28 @@ async function tryRefresh(): Promise<boolean> {
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
     if (!res.ok) {
-      clearTokens();
+      // Only a rejected login logs the student out, not a server that is restarting.
+      if (res.status === 401) clearTokens();
       return false;
     }
-    const tokens = (await res.json()) as TokenPair;
-    storeTokens(tokens);
+    storeTokens((await res.json()) as TokenPair);
     return true;
   } catch {
-    clearTokens();
     return false;
   }
+}
+
+async function downloadReport(sessionId: string, kind: "pdf" | "csv"): Promise<void> {
+  const res = await authFetch(`/reports/${sessionId}/${kind}?utc_offset=${-new Date().getTimezoneOffset()}`);
+  if (!res.ok) await parseError(res);   // otherwise the error itself would be saved as the report
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `sonicflow-report-${sessionId.slice(0, 8)}.${kind}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export const api = {
@@ -161,6 +177,8 @@ export const api = {
   endSession: (sessionId: string) =>
     request<CommunicationSession>(`/sessions/${sessionId}/end`, { method: "POST" }),
 
+  getSession: (sessionId: string) => request<CommunicationSession>(`/sessions/${sessionId}`),
+
   listSessions: () => request<CommunicationSession[]>("/sessions"),
 };
 
@@ -175,49 +193,10 @@ export const analyticsApi = {
   getDetails: (sessionId: string) =>
     request<import("@/lib/types").SessionDetails>(`/analytics/session/${sessionId}/details`),
 
-  downloadPDF: (sessionId: string): void => {
-    const token = getAccessToken();
-    // Trigger browser download by creating a temporary anchor
-    const a = document.createElement("a");
-    a.href = `${API_URL}/reports/${sessionId}/pdf`;
-    a.download = `sonicflow-report-${sessionId.slice(0,8)}.pdf`;
-    // Add auth via a fetch-then-blob approach (anchors can't set headers)
-    fetch(`${API_URL}/reports/${sessionId}/pdf`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.blob())
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        a.href = url;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      });
-  },
-
-  downloadCSV: (sessionId: string): void => {
-    const token = getAccessToken();
-    fetch(`${API_URL}/reports/${sessionId}/csv`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then((r) => r.blob())
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `sonicflow-report-${sessionId.slice(0,8)}.csv`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      });
-  },
+  downloadPDF: (sessionId: string) => downloadReport(sessionId, "pdf"),
+  downloadCSV: (sessionId: string) => downloadReport(sessionId, "csv"),
 
   uploadAudio: (sessionId: string, blob: Blob, videoBlob?: Blob | null, wisprText?: string) => {
-    const token = getAccessToken();
-    if (!token) throw new Error("Not authenticated - please log in again");
-
     const form = new FormData();
     const ext = blob.type.includes("mp4") ? "mp4" : blob.type.includes("ogg") ? "ogg" : "webm";
     form.append("audio", blob, `session.${ext}`);
@@ -225,11 +204,7 @@ export const analyticsApi = {
     if (videoBlob && videoBlob.size > 0) {
       form.append("video", videoBlob, "session-video.webm");
     }
-    return fetch(`${API_URL}/feedback/upload/${sessionId}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: form,
-    });
+    return authFetch(`/feedback/upload/${sessionId}`, { method: "POST", body: form });
   },
 };
 
@@ -301,7 +276,7 @@ export interface CorrectedTranscript {
 }
 
 export const coachApi = {
-  parseSetup: (text: string) => request<ParsedSetup>("/setup/parse", { method: "POST", body: { text }, auth: false }),
+  parseSetup: (text: string, today: string) => request<ParsedSetup>("/setup/parse", { method: "POST", body: { text, today }, auth: false }),
   corrected: (id: string) => request<CorrectedTranscript>(`/coach/corrected/${id}`),
   compare: (id: string, clean_text: string, topic?: string) =>
     request<TranscriptComparison>(`/coach/said-vs-meant/${id}`, { method: "POST", body: { clean_text, topic } }),

@@ -1,18 +1,23 @@
 import uuid
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 from app.models.user import UserRole
 
 
+# Phones often capitalise the first letter, so capitals never matter.
+LowerEmail = Annotated[EmailStr, AfterValidator(str.lower)]
+
+
 class UserRegister(BaseModel):
-    email: EmailStr
+    email: LowerEmail
     full_name: str = Field(min_length=1, max_length=255)
     password: str = Field(min_length=8, max_length=128)
 
 
 class UserLogin(BaseModel):
-    email: EmailStr
+    email: LowerEmail
     password: str
 
 

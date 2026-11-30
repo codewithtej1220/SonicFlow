@@ -10,6 +10,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -31,7 +32,7 @@ bearer_scheme = HTTPBearer()
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def register(payload: UserRegister, db: Session = Depends(get_db)) -> User:
-    existing = db.query(User).filter(User.email == payload.email, User.deleted_at.is_(None)).first()
+    existing = db.query(User).filter(func.lower(User.email) == payload.email, User.deleted_at.is_(None)).first()
     if existing is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, 
@@ -58,10 +59,12 @@ def register(payload: UserRegister, db: Session = Depends(get_db)) -> User:
 
 @router.post("/login", response_model=TokenPair)
 def login(payload: UserLogin, db: Session = Depends(get_db)) -> TokenPair:
-    user = db.query(User).filter(User.email == payload.email, User.deleted_at.is_(None)).first()
+    # Older accounts kept their capitals, so two can share an email. The password picks the right one.
+    matches = db.query(User).filter(func.lower(User.email) == payload.email, User.deleted_at.is_(None)).all()
+    user = next((u for u in matches if verify_password(payload.password, u.hashed_password)), None)
 
     # Constant-shape failure path: don't reveal whether the email exists.
-    if user is None or not verify_password(payload.password, user.hashed_password):
+    if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, 
             detail="Email or password is incorrect. Please try again."

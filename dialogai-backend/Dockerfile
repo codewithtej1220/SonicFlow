@@ -2,12 +2,15 @@ FROM python:3.10-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DEFAULT_TIMEOUT=180 \
+    HF_HUB_DOWNLOAD_TIMEOUT=180
 
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install -r requirements.txt
+# pip doesn't resume a download that stalls, so try again before failing the build.
+RUN pip install -r requirements.txt || pip install -r requirements.txt || pip install -r requirements.txt
 
 # Download Shruti's Hindi and English model (about 32 MB, Apache-2.0) at build
 # time, pinned to one revision, so transcription works offline.

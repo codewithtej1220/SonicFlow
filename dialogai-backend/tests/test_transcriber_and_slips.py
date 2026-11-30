@@ -64,6 +64,35 @@ def test_decode_audio(tmp_path):
     assert audio.dtype == np.float32 and audio.size == pytest.approx(SR, abs=200) and 0.25 < audio.max() < 0.35
 
 
+def test_unreadable_recording_gives_a_clear_message(tmp_path):
+    for name, content in (("broken.webm", b"not audio" * 300), ("empty.webm", b"")):
+        path = tmp_path / name
+        path.write_bytes(content)
+        with pytest.raises(ValueError, match="record it again") as err:
+            decode_audio(path)
+        assert str(tmp_path) not in str(err.value)
+
+
+@pytest.mark.parametrize("heard, kept", [
+    ("आई " * 51, "आई "),
+    ("so " + "the panel is " * 6 + "cheap", "so the panel is cheap"),
+    ("मौसम " + "आधारित " * 25 + "today", "मौसम आधारित today"),
+    ("no no no no", "no no no no"),                              # people do say this
+    ("I I I think the the cat is very very very good", "I I I think the the cat is very very very good"),
+    ("one two three four five six", "one two three four five six"),
+    ("an ant and an antelope", "an ant and an antelope"),
+    ("", ""),
+])
+def test_only_stuck_repeats_are_collapsed(heard, kept):
+    assert transcriber.collapse_loops(heard).split() == kept.split()
+
+
+def test_a_hum_is_not_scored_as_a_talk(tmp_path, monkeypatch):
+    monkeypatch.setattr(transcriber, "_run_shruti", lambda clips: [("आई " * 51).strip() for _ in clips])
+    segments, _ = transcriber.transcribe_audio_file(_wav(tmp_path / "hum.wav", _tone(8)))
+    assert analyse_speech(segments).total_words == 1   # below the 5 words needed for analysis
+
+
 # --- which transcript is used ---
 
 REGIONS = [(0.0, 20.0), (21.0, 31.0)]   # 30 seconds of speech

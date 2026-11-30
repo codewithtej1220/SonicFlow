@@ -29,7 +29,7 @@ def build_csv(
     writer = csv.writer(buf)
 
     # ---- Section 1: session metadata ----
-    writer.writerow(["DialogAI Session Report"])
+    writer.writerow(["SonicFlow Session Report"])
     writer.writerow([])
     writer.writerow(["Session ID", session_id])
     writer.writerow(["Scenario", scenario_name])

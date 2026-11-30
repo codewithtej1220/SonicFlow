@@ -6,7 +6,9 @@ development). Nothing sensitive is hard-coded here, so this file is safe to
 commit.
 """
 import json
+import secrets
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -25,7 +27,8 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./local.db"
 
     # --- Auth / JWT ---
-    JWT_SECRET_KEY: str = "CHANGE_ME_IN_PRODUCTION"
+    # Signs logins. When empty, a random key is made once and kept beside the database.
+    JWT_SECRET_KEY: str = ""
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 14
@@ -56,10 +59,27 @@ class Settings(BaseSettings):
     ENABLE_PROSODY: bool = True
 
 
+def saved_login_key(database_url: str) -> str:
+    """The repo is public, so a fixed default key would let anyone forge a login."""
+    folder = Path(database_url.removeprefix("sqlite:///")).parent if database_url.startswith("sqlite:///") else Path(".")
+    path = folder / "jwt_secret"
+    try:
+        with open(path, "x", encoding="utf-8") as f:
+            f.write(secrets.token_urlsafe(48))
+    except FileExistsError:
+        pass
+    key = path.read_text(encoding="utf-8").strip()
+    if not key:
+        raise RuntimeError(f"{path} is empty. Delete it and restart to make a new login key.")
+    return key
+
+
 @lru_cache
 def get_settings() -> Settings:
     """Cached settings instance — env is only parsed once per process."""
-    return Settings()
+    s = Settings()
+    s.JWT_SECRET_KEY = s.JWT_SECRET_KEY or saved_login_key(s.DATABASE_URL)
+    return s
 
 
 settings = get_settings()

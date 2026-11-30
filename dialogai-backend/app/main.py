@@ -9,12 +9,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import api_router
+from app.api.routes.feedback import fail_interrupted_analyses
 from app.config import settings
 from app.intelligence.speech.transcriber import warm_up
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    fail_interrupted_analyses()
     warm_up()
     yield
 

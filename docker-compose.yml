@@ -7,6 +7,8 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: sqlite:////app/data/local.db
+      # Optional: signs logins. When empty, the app makes a private key and keeps it in backend-data.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
       # Optional: set in your shell to enable the GPT coaching pass.
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
     volumes:

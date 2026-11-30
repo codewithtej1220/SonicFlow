@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { api, clearTokens, getAccessToken, storeTokens } from "@/lib/api";
+import { api, ApiError, clearTokens, getAccessToken, storeTokens } from "@/lib/api";
 import type { User } from "@/lib/types";
 
 interface AuthContextValue {
@@ -27,7 +27,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     api
       .me()
       .then(setUser)
-      .catch(() => clearTokens())
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) clearTokens();   // keep the login if the server was just unreachable
+      })
       .finally(() => setIsLoading(false));
   }, []);
 

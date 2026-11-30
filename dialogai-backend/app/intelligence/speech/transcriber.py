@@ -36,6 +36,10 @@ WISPR_WORDS_PER_MINUTE = (60.0, 320.0)
 # Shruti writes no punctuation. A pause this long ends a sentence, a shorter one is a comma.
 SENTENCE_PAUSE_SECONDS = 0.75
 
+# Shruti can get stuck on a word or phrase, on a hum for example ("आई" 51 times). That would invent
+# words and Hindi slips. Nobody says the same thing 5 times in a row, but people do stutter 2 to 4 times.
+_LOOP = re.compile(r"(?<!\S)((?:\S+\s+){0,7}?\S+)(?:\s+\1(?!\S)){4,}")
+
 # Loading the model holds Python's global lock (10 seconds to over 2 minutes when
 # measured), which froze every request. So Shruti runs in a process of its own.
 _pool: ProcessPoolExecutor | None = None
@@ -59,6 +63,11 @@ def _transcribe_clips(clips: list[np.ndarray]) -> list[str]:
     model = _load_shruti()
     # The language is detected for each clip, and it never limits the script, so nothing is translated.
     return [model.transcribe(clip)["text"].strip() for clip in clips]
+
+
+def collapse_loops(text: str) -> str:
+    """Keep one copy of anything repeated 5 or more times in a row, and everything after it."""
+    return _LOOP.sub(r"\1", text)
 
 
 def _get_pool() -> ProcessPoolExecutor:
@@ -119,7 +128,7 @@ def _read_with_shruti(audio: np.ndarray, regions: list[tuple[float, float]]) -> 
         return []
     clips = [audio[max(0, int((start - PAD_SECONDS) * SR)):int((end + PAD_SECONDS) * SR)] for start, end in regions]
     return add_punctuation([
-        TranscriptSegment(text=text, start=start, end=end)
+        TranscriptSegment(text=collapse_loops(text), start=start, end=end)
         for text, (start, end) in zip(_run_shruti(clips), regions) if text
     ])
 

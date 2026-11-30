@@ -10,6 +10,7 @@ Coaching endpoints added for the Round 2 prototype.
 Feedback and progress read the analysed session's insight JSON, so they need no key.
 """
 import uuid
+from datetime import date
 from dataclasses import asdict
 
 from fastapi import APIRouter, Depends
@@ -35,6 +36,8 @@ coach_router = APIRouter(prefix="/coach", tags=["coach"])
 
 class SetupIn(BaseModel):
     text: str = Field(min_length=1, max_length=500)
+    # The student's own date. The server runs in UTC, which is a day behind in India until 5:30 am.
+    today: date | None = None
 
 
 class SaidVsMeantIn(BaseModel):
@@ -53,7 +56,7 @@ def _key_status() -> dict:
 
 @setup_router.post("/parse")
 def parse_setup_sentence(payload: SetupIn) -> dict:
-    return asdict(parse_setup(payload.text))
+    return asdict(parse_setup(payload.text, payload.today))
 
 
 def _transcript(session_id: uuid.UUID, db: Session) -> str:

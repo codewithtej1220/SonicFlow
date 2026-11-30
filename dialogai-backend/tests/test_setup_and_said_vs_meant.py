@@ -47,6 +47,25 @@ def test_missing_fields_are_asked_for():
     assert r.readback.endswith("What's the topic? How many minutes?")
 
 
+MONDAY = date(2026, 11, 30)
+
+
+@pytest.mark.parametrize("text, goal, topic, minutes, day", [
+    ("शुक्रवार को मेरा सेमिनार है, सोलर एनर्जी पर, पांच मिनट", "seminar", "सोलर एनर्जी", 5, "2026-12-04"),
+    ("कल मेरा इंटरव्यू है, दस मिनट।", "interview", None, 10, "2026-12-01"),
+    ("मुझे सोलर एनर्जी के बारे में ५ मिनट का प्रेज़ेंटेशन देना है", "seminar", "सोलर एनर्जी", 5, None),
+    ("I have a presentation on next Friday about machine learning for 10 minutes", "seminar", "machine learning", 10, "2026-12-04"),
+    ("Seminar on 5G networks tomorrow, 7 minutes", "seminar", "5g networks", 7, "2026-12-01"),
+    ("Presentation about web3 security on Tuesday, 5 minutes", "seminar", "web3 security", 5, "2026-12-01"),
+    ("Seminar on the 5th about climate change", "seminar", "climate change", None, None),
+    ("Seminar on solar energy five minutes", "seminar", "solar energy", 5, None),
+    ("Seminar on solar energy, 0 minutes", "seminar", "solar energy", None, None),
+])
+def test_hindi_script_dates_and_tricky_topics(text, goal, topic, minutes, day):
+    r = parse_setup(text, today=MONDAY)
+    assert (r.goal, r.topic, r.minutes, r.date) == (goal, topic, minutes, day)
+
+
 def test_nothing_recognised():
     r = parse_setup("hmm", today=SATURDAY)
     assert r.missing == ["goal", "topic", "minutes"]

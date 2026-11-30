@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Target, Zap } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -36,6 +36,7 @@ function Dashboard() {
   const [sessions, setSessions] = useState<CommunicationSession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isStartingScenario, setIsStartingScenario] = useState(false);
+  const autoStarted = useRef(false);
   const [sessionError, setSessionError] = useState(false);
   const [journal, setJournal] = useState<ReturnType<typeof readJournal>>();
 
@@ -52,11 +53,12 @@ function Dashboard() {
 
   // Auto-start scenario if provided in URL
   useEffect(() => {
-    if (scenario && !isStartingScenario) {
+    if (scenario && !autoStarted.current) {
+      autoStarted.current = true;
       setIsStartingScenario(true);
       api.createSession(scenario)
         .then((created) => {
-          router.push(`/session?session_id=${created.id}&scenario=${scenario}`);
+          router.replace(`/session?session_id=${created.id}&scenario=${scenario}`);
         })
         .catch((err) => {
           console.error("Failed to auto-start scenario:", err);
@@ -65,7 +67,7 @@ function Dashboard() {
           router.replace("/dashboard");
         });
     }
-  }, [scenario, router, isStartingScenario]);
+  }, [scenario, router]);
 
   function upsertSession(updated: CommunicationSession) {
     setSessions((prev) => {

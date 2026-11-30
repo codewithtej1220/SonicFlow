@@ -188,6 +188,88 @@ def test_session_times_say_they_are_utc(monkeypatch):
         assert abs((datetime.now(timezone.utc) - parsed).total_seconds()) < 60
 
 
+def test_setup_uses_the_students_date(monkeypatch):
+    client = _client(monkeypatch)
+    r = client.post("/setup/parse", json={"text": "Interview tomorrow", "today": "2026-12-31"})
+    assert r.json()["date"] == "2027-01-01"
+
+
+def test_email_capitals_do_not_matter(monkeypatch):
+    from app.core.security import hash_password
+    from app.models.user import User
+
+    client = _client(monkeypatch)
+    _login(client)
+    assert client.post("/auth/login", json={"email": "A@Example.com", "password": "s3cret-pass"}).status_code == 200
+    again = client.post("/auth/register", json={"email": "A@EXAMPLE.com", "full_name": "Asha", "password": "s3cret-pass"})
+    assert again.status_code == 409
+
+    # An account made before this rule kept its capitals, and each one still opens with its own password.
+    db = database_module.SessionLocal()
+    db.add(User(email="A@example.com", full_name="Old account", hashed_password=hash_password("older-pass")))
+    db.commit()
+    db.close()
+    for password, name in (("s3cret-pass", "Asha"), ("older-pass", "Old account")):
+        token = client.post("/auth/login", json={"email": "a@example.com", "password": password}).json()["access_token"]
+        assert client.get("/auth/me", headers={"Authorization": f"Bearer {token}"}).json()["full_name"] == name
+    assert client.post("/auth/login", json={"email": "a@example.com", "password": "wrong-pass"}).status_code == 401
+
+
+def test_restart_fails_unfinished_analyses_only(monkeypatch):
+    import uuid
+
+    from app.api.routes import feedback
+    from app.models.session import CommunicationSession
+
+    client = _client(monkeypatch)
+    headers = _login(client)
+    monkeypatch.setattr(feedback, "SessionLocal", database_module.SessionLocal)
+    ids = {}
+    db = database_module.SessionLocal()
+    for state in ("pending", "processing", "done", None):
+        ids[state] = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()["id"]
+        db.get(CommunicationSession, uuid.UUID(ids[state])).analysis_status = state
+    db.commit()
+    db.close()
+
+    feedback.fail_interrupted_analyses()
+    after = {s: client.get(f"/analytics/session/{sid}", headers=headers).json() for s, sid in ids.items()}
+    assert {s: a["analysis_status"] for s, a in after.items()} == {
+        "pending": "failed", "processing": "failed", "done": "done", None: None}
+    assert "record this practice again" in after["processing"]["analysis_error"]
+
+
+def test_report_date_is_the_students_own(monkeypatch):
+    import uuid
+    from datetime import datetime, timezone
+
+    from app.models.session import CommunicationSession, SessionStatus
+
+    client = _client(monkeypatch)
+    headers = _login(client)
+    sid = client.post("/sessions/create", json={"scenario_type": "presentation_practice"}, headers=headers).json()["id"]
+    db = database_module.SessionLocal()
+    session = db.get(CommunicationSession, uuid.UUID(sid))
+    session.status, session.started_at = SessionStatus.COMPLETED, datetime(2026, 11, 30, 20, 0, tzinfo=timezone.utc)
+    db.commit()
+    db.close()
+
+    india = client.get(f"/reports/{sid}/csv", params={"utc_offset": 330}, headers=headers)   # 1:30 am on 1 December
+    assert "Date,2026-12-01" in india.text and "SonicFlow Session Report" in india.text
+    assert "sonicflow-report-" in india.headers["content-disposition"]
+    assert "Date,2026-11-30" in client.get(f"/reports/{sid}/csv", headers=headers).text
+    assert client.get(f"/reports/{sid}/pdf", params={"utc_offset": 330}, headers=headers).content.startswith(b"%PDF-")
+
+
+def test_login_key_is_private_and_survives_restarts(tmp_path):
+    from app.config import saved_login_key, settings
+
+    url = f"sqlite:///{tmp_path.as_posix()}/local.db"
+    key = saved_login_key(url)
+    assert len(key) > 40 and saved_login_key(url) == key
+    assert settings.JWT_SECRET_KEY not in ("", "CHANGE_ME_IN_PRODUCTION")
+
+
 def test_coach_routes_require_login(monkeypatch):
     client = _client(monkeypatch)
     # FastAPI's HTTPBearer answers a missing token with 403.

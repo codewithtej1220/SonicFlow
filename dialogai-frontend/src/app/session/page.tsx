@@ -66,7 +66,22 @@ function SessionPageInner() {
 
   const [transcriber, setTranscriber] = useState<Transcriber>("wispr");
   const [wisprText, setWisprText] = useState("");
+  // The recording, kept until the server has it so a failed upload can be tried again.
   const pending = useRef<Awaited<ReturnType<typeof media.stopRecording>> | null>(null);
+  const uploadText = useRef("");
+  const uploading = useRef(false);
+  const ended = useRef(false);
+  const countdownTimer = useRef(0);
+  const mounted = useRef(true);
+
+  // Leaving during the countdown must not turn the microphone on afterwards.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      window.clearInterval(countdownTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -91,7 +106,7 @@ function SessionPageInner() {
 
   // --- Warn before leaving mid-recording ---
   useEffect(() => {
-    if (phase !== "recording" && phase !== "transcript") return;
+    if (phase !== "recording" && phase !== "transcript" && phase !== "finishing" && !(phase === "error" && pending.current)) return;
     const handler = (e: BeforeUnloadEvent) => { e.preventDefault(); };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
@@ -122,7 +137,12 @@ function SessionPageInner() {
     if (el) body.start(el);
   }, [phase, media.hasVideo, media.videoRef, body]);
 
+  // The coach keeps the first getContext it's given, but the camera models can finish loading mid-talk.
+  const bodyNow = useRef(body);
+  bodyNow.current = body;
+
   const getContext = useCallback((): CoachContext => {
+    const body = bodyNow.current;
     const live = media.hasVideo && body.status === "ready" ? body.read() : null;
     const s = speech.read();
     const a = media.readAudio();
@@ -146,24 +166,30 @@ function SessionPageInner() {
       silenceSeconds: a.silenceSeconds,
       recentEyeContact: ew.length ? ew.filter(Boolean).length / ew.length : 0,
     };
-  }, [body, media, scenario, speech]);
+  }, [media, scenario, speech]);
 
   const beginRecording = useCallback(async () => {
     try {
       await api.startSession(sessionId);
     } catch (err) {
-      // 409 = already active (e.g. page refresh) — fine to continue.
-      if (!(err instanceof ApiError && err.status === 409)) {
-        setErrorMsg(err instanceof Error ? `Couldn't start the session: ${err.message}` : "Couldn't start the session.");
+      // 409 = already active (e.g. page refresh), which is fine, or already finished (e.g. the Back
+      // button). A finished session can't be saved again, so stop before the student records it.
+      const conflict = err instanceof ApiError && err.status === 409;
+      const active = conflict && await api.getSession(sessionId).then((s) => s.status === "active", () => false);
+      if (!active) {
+        media.release();
+        setErrorMsg(conflict ? "This practice is already finished. Go back to the dashboard to start a new one."
+          : err instanceof Error ? `Couldn't start the session: ${err.message}` : "Couldn't start the session.");
         setPhase("error");
         return;
       }
     }
+    if (!mounted.current) return;
     eyeWindow.current = [];
     speech.reset();
     media.startRecording();
     speech.start(media.getElapsed);
-    if (media.hasVideo && body.status === "ready") body.beginStreaming(sessionId, media.getElapsed);
+    if (media.hasVideo) body.beginStreaming(sessionId, media.getElapsed);   // samples start once the models are ready
     coach.start(sessionId, getContext);
     setPhase("recording");
   }, [body, coach, getContext, media, sessionId, speech]);
@@ -172,10 +198,10 @@ function SessionPageInner() {
     setPhase("countdown");
     setCountdown(3);
     let n = 3;
-    const id = window.setInterval(() => {
+    countdownTimer.current = window.setInterval(() => {
       n -= 1;
       if (n <= 0) {
-        window.clearInterval(id);
+        window.clearInterval(countdownTimer.current);
         beginRecording();
       } else {
         setCountdown(n);
@@ -183,25 +209,42 @@ function SessionPageInner() {
     }, 1000);
   }, [beginRecording]);
 
+  const endSession = useCallback(async () => {
+    if (ended.current) return;
+    try {
+      await api.endSession(sessionId);
+    } catch (err) {
+      // If only the reply was lost, the session has already ended.
+      const conflict = err instanceof ApiError && err.status === 409;
+      if (!conflict || (await api.getSession(sessionId)).status !== "completed") throw err;
+    }
+    ended.current = true;
+  }, [sessionId]);
+
   const upload = useCallback(async (text: string) => {
     const recording = pending.current;
-    if (!recording?.audio) return;
-    pending.current = null;   // a second click can't upload twice
+    if (!recording?.audio || uploading.current) return;
+    uploading.current = true;
+    uploadText.current = text;
     setPhase("finishing");
     setFinishStep("Uploading for AI analysis…");
     try {
+      await endSession();
       const res = await analyticsApi.uploadAudio(sessionId, recording.audio, recording.video, text.trim());
       if (!res.ok) {
         const detail = await res.text().catch(() => res.statusText);
         throw new Error(`${res.status} ${detail}`);
       }
+      pending.current = null;
       setFinishStep("Analysis started — opening your results…");
       router.push(`/analytics/${sessionId}`);
     } catch (err) {
-      setErrorMsg(`Upload failed: ${err instanceof Error ? err.message : "unknown error"}. Your session was saved.`);
+      setErrorMsg(`Your recording couldn’t be uploaded (${err instanceof Error ? err.message : "unknown error"}). It’s still on this page, so try again before you leave.`);
       setPhase("error");
+    } finally {
+      uploading.current = false;
     }
-  }, [router, sessionId]);
+  }, [endSession, router, sessionId]);
 
   const finish = useCallback(async () => {
     if (ending.current) return;
@@ -218,13 +261,7 @@ function SessionPageInner() {
     const recording = await media.stopRecording();
 
     setFinishStep("Ending session…");
-    try {
-      await api.endSession(sessionId);
-    } catch (err) {
-      setErrorMsg(`Failed to end session: ${err instanceof Error ? err.message : "unknown error"}`);
-      setPhase("error");
-      return;
-    }
+    await endSession().catch(() => {});   // upload() tries again, so a blip here can't lose the recording
 
     if (!recording.audio || recording.audio.size < 1000 || seconds < MIN_RECORDING_SECONDS) {
       router.push(`/analytics/${sessionId}`);
@@ -235,7 +272,7 @@ function SessionPageInner() {
     // Wispr Flow only types once it's stopped, so wait for its words before uploading.
     if (transcriber === "wispr") setPhase("transcript");
     else await upload("");
-  }, [body, coach, media, router, sessionId, speech, transcriber, upload]);
+  }, [body, coach, endSession, media, router, sessionId, speech, transcriber, upload]);
 
   const checks = useMemo(() => buildChecks({
     hasVideo: media.hasVideo,
@@ -381,7 +418,8 @@ function SessionPageInner() {
             {phase === "error" && (
               <div className="rounded-xl border border-flag/30 bg-flag/10 px-6 py-4 text-sm text-flag">
                 <p>{errorMsg}</p>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {pending.current && <Button size="sm" onClick={() => upload(uploadText.current)}>Try again</Button>}
                   <Button size="sm" variant="secondary" asChild><Link href="/dashboard">Back to dashboard</Link></Button>
                   {sessionId && <Button size="sm" variant="outline" asChild><Link href={`/analytics/${sessionId}`}>View session</Link></Button>}
                 </div>

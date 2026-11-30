@@ -20,7 +20,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getAccessToken, API_URL } from "@/lib/api";
+import { authFetch } from "@/lib/api";
 import {
   OscillationDetector,
   SmoothedPoint,
@@ -440,11 +440,9 @@ export function useBodyAnalysis(): BodyAnalysisState {
     if (w.bodyFrames > 0) { st.body++; st.posture += body.posture ?? 0; st.postureN++; st.gesture += body.gesture ?? 0; }
     st.touches += w.touches; st.nods += w.nods;
 
-    const token = getAccessToken();
-    if (!token) return;
-    const p = fetch(`${API_URL}/cv/engagement/${session.id}`, {
+    const p = authFetch(`/cv/engagement/${session.id}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         timestamp_offset_seconds: Math.max(0, +session.getElapsed().toFixed(2)),
         eye_contact_detected: eyeContact,

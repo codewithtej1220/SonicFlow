@@ -17,6 +17,7 @@ venv/
 
 # Local data: database and session recordings never leave the machine
 *.db
+jwt_secret
 dialogai-backend/videos/
 dialogai-backend/data/
 

@@ -11,7 +11,7 @@ import { DotField, QuillStage } from "@/components/sonicflow/identity";
 import { Button } from "@/components/ui/button";
 import { useDictation } from "@/hooks/use-dictation";
 import { coachApi } from "@/lib/api";
-import { readJournal, saveGoal, startPractice, type PracticeGoal } from "@/lib/practice";
+import { dayKey, readJournal, saveGoal, startPractice, type PracticeGoal } from "@/lib/practice";
 import { SCENARIOS } from "@/lib/scenarios";
 import type { ScenarioType } from "@/lib/types";
 
@@ -52,7 +52,7 @@ function Goals() {
     setError("");
     setNotice("");
     try {
-      const parsed = await coachApi.parseSetup(text);
+      const parsed = await coachApi.parseSetup(text, dayKey(new Date()));
       setDraft((current) => ({
         ...current,
         topic: parsed.topic ?? (current.topic || text.slice(0, 120)),

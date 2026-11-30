@@ -24,18 +24,22 @@ def decode_audio(path: Path) -> np.ndarray:
 
     resampler = av.AudioResampler(format="s16", layout="mono", rate=SR)
     chunks: list[np.ndarray] = []
-    with av.open(str(path), metadata_errors="ignore") as container:
-        frames = container.decode(audio=0)
-        while True:
-            try:
-                frame = next(frames, None)
-            except av.error.InvalidDataError:   # browsers can write a broken packet; skip it
-                continue
-            if frame is not None:
-                frame.pts = None                # recordings can have timestamp gaps
-            chunks.extend(f.to_ndarray().reshape(-1) for f in resampler.resample(frame))
-            if frame is None:
-                break
+    try:
+        with av.open(str(path), metadata_errors="ignore") as container:
+            frames = container.decode(audio=0)
+            while True:
+                try:
+                    frame = next(frames, None)
+                except av.error.InvalidDataError:   # a broken packet, often the last one; keep what came before
+                    continue
+                if frame is not None:
+                    frame.pts = None                # recordings can have timestamp gaps
+                chunks.extend(f.to_ndarray().reshape(-1) for f in resampler.resample(frame))
+                if frame is None:
+                    break
+    except av.error.FFmpegError as e:
+        # Shown to the student, so no file paths or error codes.
+        raise ValueError("the recording couldn't be read. Please record it again") from e
     if not chunks:
         return np.zeros(0, np.float32)
     return np.concatenate(chunks).astype(np.float32) / 32768.0

@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { API_URL, getAccessToken } from "@/lib/api";
+import { authFetch } from "@/lib/api";
 import { categoryMeta, formatClock, severityStyle } from "@/lib/feedback-meta";
 import type { FeedbackEvent } from "@/lib/types";
 
@@ -53,9 +53,7 @@ export const SessionVideoPlayer = forwardRef<VideoPlayerHandle, SessionVideoPlay
       let cancelled = false;
       (async () => {
         try {
-          const token = getAccessToken();
-          if (!token) throw new Error("no token");
-          const res = await fetch(`${API_URL}/feedback/video/${sessionId}`, { headers: { Authorization: `Bearer ${token}` } });
+          const res = await authFetch(`/feedback/video/${sessionId}`);
           if (!res.ok) throw new Error(String(res.status));
           url = URL.createObjectURL(await res.blob());
           if (!cancelled) setSrc(url);

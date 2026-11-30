@@ -6,8 +6,9 @@ latest DB state. For high-traffic deploys, add a file-cache layer keyed by
 (session_id, updated_at) and serve from object storage instead.
 """
 import uuid
+from datetime import timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -37,7 +38,7 @@ def _get_session_or_404(session_id: uuid.UUID, current_user: User, db: Session) 
     return session
 
 
-def _collect_report_data(session: CommunicationSession, db: Session) -> dict:
+def _collect_report_data(session: CommunicationSession, db: Session, utc_offset: int = 0) -> dict:
     """Gather all data needed by both PDF and CSV generators."""
     score = db.query(CommunicationScore).filter(
         CommunicationScore.session_id == session.id
@@ -87,7 +88,7 @@ def _collect_report_data(session: CommunicationSession, db: Session) -> dict:
     return {
         "session_id": str(session.id),
         "scenario_name": scenario.display_name if scenario else "Unknown",
-        "started_at": session.started_at.isoformat() if session.started_at else "—",
+        "started_at": (session.started_at + timedelta(minutes=utc_offset)).isoformat() if session.started_at else "—",
         "duration_seconds": session.duration_seconds,
         "scores": scores,
         "report_text": report_text,
@@ -99,12 +100,13 @@ def _collect_report_data(session: CommunicationSession, db: Session) -> dict:
 @router.get("/{session_id}/pdf")
 def download_pdf(
     session_id: uuid.UUID,
+    utc_offset: int = Query(0, ge=-720, le=840),   # minutes, so the date is the student's own
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
     """Generate and stream a PDF report for the session."""
     session = _get_session_or_404(session_id, current_user, db)
-    data = _collect_report_data(session, db)
+    data = _collect_report_data(session, db, utc_offset)
 
     pdf_bytes = build_pdf(**data)
 
@@ -121,12 +123,13 @@ def download_pdf(
 @router.get("/{session_id}/csv")
 def download_csv(
     session_id: uuid.UUID,
+    utc_offset: int = Query(0, ge=-720, le=840),   # minutes, so the date is the student's own
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Response:
     """Generate and stream a CSV report for the session."""
     session = _get_session_or_404(session_id, current_user, db)
-    data = _collect_report_data(session, db)
+    data = _collect_report_data(session, db, utc_offset)
 
     csv_bytes = build_csv(**data)
 
@@ -134,7 +137,7 @@ def download_csv(
         content=csv_bytes,
         media_type="text/csv; charset=utf-8",
         headers={
-            "Content-Disposition": f'attachment; filename="dialogai-report-{str(session_id)[:8]}.csv"',
+            "Content-Disposition": f'attachment; filename="sonicflow-report-{str(session_id)[:8]}.csv"',
             "Content-Length": str(len(csv_bytes)),
         },
     )

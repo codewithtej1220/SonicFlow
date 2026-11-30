@@ -23,11 +23,12 @@ import { RubricCard } from "@/components/analytics/rubric-card";
 import { TranscriptViewer } from "@/components/analytics/transcript-viewer";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card";
-import { analyticsApi } from "@/lib/api";
+import { analyticsApi, ApiError } from "@/lib/api";
 import { earnedScenarioXp, getScenario } from "@/lib/scenarios";
 import type { SessionAnalytics, SessionDetails } from "@/lib/types";
 
 const POLL_INTERVAL_MS = 3000;
+const MAX_FAILED_CHECKS = 20;   // about a minute, enough for the server to restart
 type Status = "loading" | "polling" | "ready" | "failed" | "no_recording" | "error";
 
 const fade = (delay = 0) => ({ initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { delay } });
@@ -46,6 +47,7 @@ export default function SessionAnalyticsPage() {
   const [history, setHistory] = useState<SessionAnalytics[]>([]);
   const [status, setStatus] = useState<Status>("loading");
   const [pollCount, setPollCount] = useState(0);
+  const [downloadError, setDownloadError] = useState("");
   const player = useRef<VideoPlayerHandle>(null);
 
   const load = useCallback(async (): Promise<boolean> => {
@@ -71,20 +73,35 @@ export default function SessionAnalyticsPage() {
     if (!sessionId || !userId) return;
     let timer = 0;
     let stopped = false;
+    let failures = 0;
     const run = async () => {
       try {
         const done = await load();
+        failures = 0;
         if (!done && !stopped) {
           setPollCount((n) => n + 1);
           timer = window.setTimeout(run, POLL_INTERVAL_MS);
         }
-      } catch {
-        if (!stopped) setStatus("error");
+      } catch (err) {
+        if (stopped) return;
+        failures += 1;
+        const final = err instanceof ApiError && err.status < 500;   // not found, not yours or logged out
+        if (final || failures > MAX_FAILED_CHECKS) setStatus("error");
+        else timer = window.setTimeout(run, POLL_INTERVAL_MS);
       }
     };
     run();
     return () => { stopped = true; window.clearTimeout(timer); };
   }, [sessionId, load, userId]);
+
+  async function download(kind: "PDF" | "CSV") {
+    setDownloadError("");
+    try {
+      await (kind === "PDF" ? analyticsApi.downloadPDF(sessionId) : analyticsApi.downloadCSV(sessionId));
+    } catch {
+      setDownloadError(`The ${kind} couldn’t download. Try again in a moment.`);
+    }
+  }
 
   const seek = useCallback((t: number) => player.current?.seek(t), []);
   const ins = details?.insights ?? null;
@@ -114,10 +131,11 @@ export default function SessionAnalyticsPage() {
               {data?.scenario_type && userId && <PracticeAgain userId={userId} scenario={data.scenario_type} context={context} />}
               {status === "ready" && (
                 <>
-                  <Button variant="secondary" size="sm" onClick={() => analyticsApi.downloadCSV(sessionId)}><Download className="h-3.5 w-3.5" /> CSV</Button>
-                  <Button size="sm" onClick={() => analyticsApi.downloadPDF(sessionId)}><Download className="h-3.5 w-3.5" /> PDF</Button>
+                  <Button variant="secondary" size="sm" onClick={() => download("CSV")}><Download className="h-3.5 w-3.5" /> CSV</Button>
+                  <Button size="sm" onClick={() => download("PDF")}><Download className="h-3.5 w-3.5" /> PDF</Button>
                 </>
               )}
+              {downloadError && <p className="w-full text-sm text-flag" role="alert">{downloadError}</p>}
             </div>
           </div>
 
@@ -126,7 +144,7 @@ export default function SessionAnalyticsPage() {
             <Banner
               message={data?.analysis_status === "pending" ? "Recording received — analysis is queued…" : "Analysing: transcribing speech, measuring voice, body language, and content…"}
               sub={elapsedPolling > 90
-                ? "This is taking a while. The first analysis after starting the server also downloads the speech model."
+                ? "This is taking a while. The first analysis after SonicFlow starts can take longer while the speech model loads."
                 : "Usually 15–60 seconds depending on session length. Results appear automatically."}
             />
           )}
